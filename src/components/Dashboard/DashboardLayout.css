@@ -1,0 +1,52 @@
+.dashboard-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+.main-wrapper {
+    flex: 1;
+    margin-left: var(--sidebar-width);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    transition: var(--transition);
+    width: 100%;
+}
+
+.main-wrapper.collapsed {
+    margin-left: var(--sidebar-collapsed-width);
+}
+
+.main-content {
+    flex: 1;
+    width: 100%;
+    padding: 24px;
+    background: var(--bg-primary);
+    overflow-x: hidden;
+}
+
+/* Tablet: sidebar auto-collapsed but still fixed (icon-only) */
+@media (max-width: 1024px) {
+    .main-content {
+        padding: 20px;
+    }
+}
+
+/* Mobile: sidebar becomes overlay, no margin reserved */
+@media (max-width: 768px) {
+
+    .main-wrapper,
+    .main-wrapper.collapsed {
+        margin-left: 0;
+    }
+
+    .main-content {
+        padding: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .main-content {
+        padding: 12px;
+    }
+}

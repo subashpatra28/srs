@@ -1,0 +1,22 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#root {
+  max-width: 100%;
+  /* remove Vite's 1280px limit */
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  /* remove Vite's center align */
+  min-height: 100vh;
+}

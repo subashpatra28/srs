@@ -1,0 +1,77 @@
+// src/types/auth.types.ts
+
+export interface User {
+    id: number;
+    email: string;
+    name: string;
+    role: "admin" | "user";
+}
+
+export interface LoginCredentials {
+    email: string;
+    password: string;
+}
+
+export interface LoginResponse {
+    token: string;
+    user: User;
+}
+
+export interface ForgotPasswordResponse {
+    message: string;
+    // _dummyToken?: string; // Only for demo purposes
+}
+
+export interface ResetPasswordResponse {
+    message: string;
+}
+
+export interface ValidateTokenResponse {
+    valid: boolean;
+}
+
+export interface LogoutResponse {
+    message: string;
+}
+
+export interface AuthContextType {
+    user: User | null;
+    isAuthenticated: boolean;
+    loading: boolean;
+    error: string | null;
+    login: (
+        email: string,
+        password: string,
+        rememberMe?: boolean
+    ) => Promise<{ success: boolean }>;
+    logout: () => Promise<void>;
+    setError: React.Dispatch<React.SetStateAction<string | null>>;
+}
+
+export interface LoginFormData {
+    email: string;
+    password: string;
+}
+
+export interface LoginFormErrors {
+    email?: string;
+    password?: string;
+}
+
+export interface ResetPasswordFormData {
+    password: string;
+    confirmPassword: string;
+}
+
+export interface ResetPasswordFormErrors {
+    password?: string;
+    confirmPassword?: string;
+}
+
+export interface DummyUser {
+    id: number;
+    email: string;
+    password: string;
+    name: string;
+    role: "admin" | "user";
+}

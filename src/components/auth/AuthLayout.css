@@ -1,0 +1,167 @@
+/* src/components/auth/AuthLayout.css */
+
+* {
+    box-sizing: border-box;
+}
+
+.auth-shell {
+    min-height: 100vh;
+    display: flex;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #f9fafb;
+}
+
+/* ===================== BRAND PANEL (LEFT) ===================== */
+
+.brand-panel {
+    position: relative;
+    flex: 1;
+    max-width: 520px;
+    background: linear-gradient(160deg, #4338ca 0%, #6d28d9 55%, #9333ea 100%);
+    display: flex;
+    align-items: center;
+    padding: 3rem;
+    overflow: hidden;
+}
+
+.brand-panel-content {
+    position: relative;
+    z-index: 2;
+    color: white;
+}
+
+.brand-logo {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-bottom: 3.5rem;
+}
+
+.brand-logo-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.9375rem;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.brand-logo-text {
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.brand-headline {
+    font-size: 2.25rem;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    margin: 0 0 1rem 0;
+}
+
+.brand-subtext {
+    font-size: 1rem;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.85);
+    max-width: 400px;
+    margin: 0 0 2.5rem 0;
+}
+
+.brand-features {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 4rem 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+}
+
+.brand-features li {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.95);
+}
+
+.brand-features li svg {
+    flex-shrink: 0;
+    color: #a7f3d0;
+}
+
+.brand-footer {
+    font-size: 0.8125rem;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(70px);
+    z-index: 1;
+}
+
+.blob-1 {
+    width: 280px;
+    height: 280px;
+    background: rgba(236, 72, 153, 0.35);
+    top: -60px;
+    right: -80px;
+}
+
+.blob-2 {
+    width: 220px;
+    height: 220px;
+    background: rgba(59, 130, 246, 0.3);
+    bottom: -60px;
+    left: -60px;
+}
+
+.blob-3 {
+    width: 160px;
+    height: 160px;
+    background: rgba(250, 204, 21, 0.25);
+    bottom: 30%;
+    right: 10%;
+}
+
+/* ===================== FORM PANEL (RIGHT) ===================== */
+
+.form-panel {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2.5rem 1.5rem;
+    background: #ffffff;
+}
+
+.form-panel-inner {
+    width: 100%;
+    max-width: 400px;
+}
+
+/* ===================== RESPONSIVE ===================== */
+
+@media (max-width: 968px) {
+    .brand-panel {
+        display: none;
+    }
+
+    .form-panel {
+        background: linear-gradient(160deg, #f5f3ff 0%, #ffffff 60%);
+    }
+}
+
+@media (max-width: 480px) {
+    .form-panel {
+        padding: 1.5rem 1.25rem;
+    }
+}

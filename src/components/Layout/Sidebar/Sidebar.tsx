@@ -1,0 +1,154 @@
+// src/components/Layout/Sidebar/Sidebar.tsx
+
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+    FiHome, FiGrid, FiUsers, FiFileText, FiSettings,
+    FiBarChart2, FiMessageSquare, FiChevronDown, FiChevronsLeft,
+    FiChevronsRight, FiLogOut, FiHelpCircle
+} from 'react-icons/fi';
+import { type MenuItem } from '../../../types';
+import { useAuth } from '../../../context/useAuth';
+import './Sidebar.css';
+
+interface SidebarProps {
+    isCollapsed: boolean;
+    toggleCollapse: () => void;
+    isMobileOpen: boolean;
+    closeMobile: () => void;
+}
+
+const menuItems: MenuItem[] = [
+    { id: 'dashboard', label: 'Dashboard', icon: <FiHome />, path: '/' },
+    {
+        id: 'projects', label: 'Projects', icon: <FiGrid />, badge: 5,
+        children: [
+            { id: 'all-projects', label: 'All Projects', icon: null, path: '/projects' },
+            { id: 'new-project', label: 'New Project', icon: null, path: '/projects/new' },
+        ],
+    },
+    { id: 'users', label: 'Users', icon: <FiUsers />, path: '/users' },
+    { id: 'reports', label: 'Reports', icon: <FiBarChart2 />, path: '/reports' },
+    { id: 'documents', label: 'Documents', icon: <FiFileText />, path: '/documents' },
+    { id: 'messages', label: 'Messages', icon: <FiMessageSquare />, badge: 12, path: '/messages' },
+    { id: 'settings', label: 'Settings', icon: <FiSettings />, path: '/settings' },
+];
+
+const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: SidebarProps) => {
+    const [activeItem, setActiveItem] = useState('dashboard');
+    const [expandedMenu, setExpandedMenu] = useState<string | null>(null);
+    const { logout } = useAuth();
+    const navigate = useNavigate();
+
+    const handleParentClick = (item: MenuItem) => {
+        if (item.children) {
+            if (!isCollapsed) {
+                setExpandedMenu(expandedMenu === item.id ? null : item.id);
+            }
+        } else {
+            setActiveItem(item.id);
+            closeMobile();
+        }
+    };
+
+    const handleLogout = async (): Promise<void> => {
+        await logout();
+        navigate('/login', { replace: true });
+    };
+
+    return (
+        <>
+            {isMobileOpen && <div className="sidebar-overlay" onClick={closeMobile} />}
+
+            <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''} ${isMobileOpen ? 'mobile-open' : ''}`}>
+                {/* Logo */}
+                <div className="sidebar-header">
+                    <div className="sidebar-logo">
+                        <div className="logo-icon">SR</div>
+                        {!isCollapsed && <span className="logo-text">SRS Portal</span>}
+                    </div>
+                </div>
+
+                {/* Floating collapse toggle */}
+                <button className="collapse-toggle-btn" onClick={toggleCollapse}>
+                    {isCollapsed ? <FiChevronsRight /> : <FiChevronsLeft />}
+                </button>
+
+                {/* Menu */}
+                <nav className="sidebar-menu">
+                    {menuItems.map((item) => (
+                        <div
+                            key={item.id}
+                            className={`menu-group ${item.children ? 'has-children' : ''}`}
+                        >
+                            <div
+                                className="menu-item"
+                                data-tooltip={item.label}
+                                onClick={() => handleParentClick(item)}
+                            >
+                                <span className="menu-icon">{item.icon}</span>
+                                {!isCollapsed && (
+                                    <>
+                                        <span className="menu-label">{item.label}</span>
+                                        {item.badge && <span className="menu-badge">{item.badge}</span>}
+                                        {item.children && (
+                                            <FiChevronDown
+                                                className={`menu-arrow ${expandedMenu === item.id ? 'rotated' : ''}`}
+                                            />
+                                        )}
+                                    </>
+                                )}
+                                {isCollapsed && item.children && <span className="has-children-dot" />}
+                            </div>
+
+                            {item.children && (
+                                <div
+                                    className={`submenu 
+                    ${!isCollapsed && expandedMenu === item.id ? 'open' : ''} 
+                    ${isCollapsed ? 'flyout-menu' : ''}`}
+                                >
+                                    {isCollapsed && <div className="flyout-header">{item.label}</div>}
+                                    {item.children.map((child) => (
+                                        <div
+                                            key={child.id}
+                                            className={`submenu-item ${activeItem === child.id ? 'active' : ''}`}
+                                            onClick={() => { setActiveItem(child.id); closeMobile(); }}
+                                        >
+                                            {!isCollapsed && <span className="submenu-dot" />}
+                                            {child.label}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    ))}
+                </nav>
+
+                {/* Footer of Sidebar */}
+                <div className="sidebar-footer">
+                    <div className="sidebar-footer-item" data-tooltip="Help Center">
+                        <FiHelpCircle />
+                        {!isCollapsed && <span>Help Center</span>}
+                    </div>
+                    <div
+                        className="sidebar-footer-item logout"
+                        data-tooltip="Logout"
+                        onClick={handleLogout}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                handleLogout();
+                            }
+                        }}
+                    >
+                        <FiLogOut />
+                        {!isCollapsed && <span>Logout</span>}
+                    </div>
+                </div>
+            </aside>
+        </>
+    );
+};
+
+export default Sidebar;

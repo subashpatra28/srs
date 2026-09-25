@@ -6,10 +6,10 @@ import {
     FiMenu, FiSearch, FiBell, FiMoon, FiSun,
     FiSettings, FiUser, FiLogOut, FiChevronDown
 } from 'react-icons/fi';
-import { type NotificationItem, type UserProfile } from '../../../types';
+import { type NotificationItem } from '../../../types';
 import { useAuth } from '../../../context/useAuth';
 import './Header.css';
-
+import {currentUser as user} from "../../../data/currentUser"
 interface HeaderProps {
     toggleSidebar: () => void;
     toggleMobileSidebar: () => void;
@@ -23,12 +23,12 @@ const notifications: NotificationItem[] = [
     { id: '3', title: 'Deadline Approaching', message: 'Document review due tomorrow.', time: '3h ago', isRead: true, type: 'warning' },
 ];
 
-const user: UserProfile = {
-    name: 'Alex Morgan',
-    email: 'alex.morgan@srsportal.com',
-    avatar: 'AM',
-    role: 'Project Manager',
-};
+// const user: UserProfile = {
+//     name: 'Alex Morgan',
+//     email: 'alex.morgan@srsportal.com',
+//     avatar: 'AM',
+//     role: 'Project Manager',
+// };
 
 const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: HeaderProps) => {
     const [showNotifications, setShowNotifications] = useState(false);
@@ -58,7 +58,15 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
         await logout();
         navigate('/login', { replace: true });
     };
+    const goToProfile = () => {
+        setShowProfile(false);
+        navigate('/profile');
+    };
 
+    const goToSettings = () => {
+        setShowProfile(false);
+        navigate('/settings/change-password');
+    };
     return (
         <header className="header">
             <div className="header-left">
@@ -129,8 +137,8 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
                                 </div>
                             </div>
                             <div className="profile-menu">
-                                <div className="profile-menu-item"><FiUser /> My Profile</div>
-                                <div className="profile-menu-item"><FiSettings /> Account Settings</div>
+                                <div className="profile-menu-item" onClick={goToProfile}><FiUser /> My Profile</div>
+                                <div className="profile-menu-item" onClick={goToSettings}><FiSettings /> Account Settings</div>
                                 <div className="profile-menu-item logout" onClick={handleLogout}>
                                     <FiLogOut /> Logout
                                 </div>

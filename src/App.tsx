@@ -8,6 +8,9 @@ import ResetPasswordPage from './components/auth/ResetPasswordPage';
 import ForgotPasswordPage from './components/auth/ForgotPasswordPage';
 import LoginPage from './components/auth/LoginPage';
 import DashboardPage from './components/Dashboard/DashboardPage';
+import ChangePassword from './components/Settings/ChangePassword';
+import EditProfile from './components/Profile/EditProfile';
+import MyProfile from './components/Profile/MyProfile';
 
 const App: React.FC = () => {
   return (
@@ -55,7 +58,7 @@ const App: React.FC = () => {
                   }}>
                     <p>Your page content goes here — cards, tables, charts, etc.</p>
                   </div> */}
-                  <DashboardPage/>
+                  <DashboardPage />
                 </DashboardLayout>
               </ProtectedRoute>
             }
@@ -64,6 +67,15 @@ const App: React.FC = () => {
           {/* Default redirect */}
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="/profile" element={<ProtectedRoute>
+            <DashboardLayout><MyProfile /></DashboardLayout>
+          </ProtectedRoute>} />
+          <Route path="/profile/edit" element={<ProtectedRoute>
+            <DashboardLayout><EditProfile /></DashboardLayout>
+          </ProtectedRoute>} />
+          <Route path="/settings/change-password" element={<ProtectedRoute>
+            <DashboardLayout><ChangePassword /></DashboardLayout>
+          </ProtectedRoute>} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

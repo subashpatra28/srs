@@ -11,18 +11,25 @@ export interface MenuItem {
     children?: MenuItem[];
 }
 
+export interface UserProfile {
+    employeeId: string;
+    name: string;
+    firstName?: string;
+    lastName?: string;
+    email: string;
+    avatar: string;
+    profilePicture?: string;
+    role: string;
+    department: string;
+    phone: string;
+    joinDate: string; // ISO string
+}
+
 export interface NotificationItem {
     id: string;
     title: string;
     message: string;
     time: string;
     isRead: boolean;
-    type: "info" | "success" | "warning" | "error";
-}
-
-export interface UserProfile {
-    name: string;
-    email: string;
-    avatar: string;
-    role: string;
+    type: 'info' | 'success' | 'warning' | 'error';
 }

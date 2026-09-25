@@ -5,7 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import {
     FiHome, FiGrid, FiUsers, FiFileText, FiSettings,
     FiBarChart2, FiMessageSquare, FiChevronDown, FiChevronsLeft,
-    FiChevronsRight, FiLogOut, FiHelpCircle
+    FiChevronsRight, FiLogOut, FiHelpCircle,
+    FiLock
 } from 'react-icons/fi';
 import { type MenuItem } from '../../../types';
 import { useAuth } from '../../../context/useAuth';
@@ -19,7 +20,7 @@ interface SidebarProps {
 }
 
 const menuItems: MenuItem[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: <FiHome />, path: '/' },
+    { id: 'dashboard', label: 'Dashboard', icon: <FiHome />, path: '/dashboard' },
     {
         id: 'projects', label: 'Projects', icon: <FiGrid />, badge: 5,
         children: [
@@ -31,7 +32,7 @@ const menuItems: MenuItem[] = [
     { id: 'reports', label: 'Reports', icon: <FiBarChart2 />, path: '/reports' },
     { id: 'documents', label: 'Documents', icon: <FiFileText />, path: '/documents' },
     { id: 'messages', label: 'Messages', icon: <FiMessageSquare />, badge: 12, path: '/messages' },
-    { id: 'settings', label: 'Settings', icon: <FiSettings />, path: '/settings' },
+    { id: 'settings', label: 'Settings', icon: <FiSettings />, children: [{ id: 'change-password', label: 'Change Password', icon: <FiLock />, path: '/settings/change-password' }] },
 ];
 
 const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: SidebarProps) => {

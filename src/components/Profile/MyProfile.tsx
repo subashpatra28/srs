@@ -1,0 +1,69 @@
+// src/pages/Profile/MyProfile.tsx
+
+import { useNavigate } from 'react-router-dom';
+import {
+    FiEdit2, FiMail, FiPhone, FiBriefcase, FiUsers, FiCalendar, FiHash
+} from 'react-icons/fi';
+import { currentUser } from '../../data/currentUser';
+import './Profile.css';
+
+const MyProfile = () => {
+    const navigate = useNavigate();
+
+    const formattedJoinDate = new Date(currentUser.joinDate).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+    });
+
+    return (
+        <div className="profile-page">
+            <div className="page-header">
+                <h2>My Profile</h2>
+                <p>View and manage your personal information</p>
+            </div>
+
+            <div className="profile-card">
+                <div className="profile-card-top">
+                    <div className="profile-picture-wrapper">
+                        {currentUser.profilePicture ? (
+                            <img src={currentUser.profilePicture} alt={currentUser.name} className="profile-picture" />
+                        ) : (
+                            <div className="profile-picture placeholder">{currentUser.avatar}</div>
+                        )}
+                    </div>
+
+                    <div className="profile-basic-info">
+                        <h3>{currentUser.name}</h3>
+                        <span className="role-badge">{currentUser.role}</span>
+                    </div>
+
+                    <button className="btn-edit-profile" onClick={() => navigate('/profile/edit')}>
+                        <FiEdit2 /> Edit Profile
+                    </button>
+                </div>
+
+                <div className="profile-details-grid">
+                    <DetailItem icon={<FiHash />} label="Employee ID" value={currentUser.employeeId} />
+                    <DetailItem icon={<FiMail />} label="Email" value={currentUser.email} />
+                    <DetailItem icon={<FiUsers />} label="Department" value={currentUser.department} />
+                    <DetailItem icon={<FiBriefcase />} label="Role" value={currentUser.role} />
+                    <DetailItem icon={<FiPhone />} label="Phone" value={currentUser.phone} />
+                    <DetailItem icon={<FiCalendar />} label="Join Date" value={formattedJoinDate} />
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const DetailItem = ({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) => (
+    <div className="detail-item">
+        <span className="detail-icon">{icon}</span>
+        <div>
+            <label>{label}</label>
+            <p>{value}</p>
+        </div>
+    </div>
+);
+
+export default MyProfile;

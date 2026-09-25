@@ -7,6 +7,7 @@ import PublicRoute from './components/common/PublicRoute';
 import ResetPasswordPage from './components/auth/ResetPasswordPage';
 import ForgotPasswordPage from './components/auth/ForgotPasswordPage';
 import LoginPage from './components/auth/LoginPage';
+import DashboardPage from './components/Dashboard/DashboardPage';
 
 const App: React.FC = () => {
   return (
@@ -45,7 +46,7 @@ const App: React.FC = () => {
             element={
               <ProtectedRoute>
                 <DashboardLayout>
-                  <h1 style={{ marginBottom: '20px' }}>Welcome to SRS Dashboard</h1>
+                  {/* <h1 style={{ marginBottom: '20px' }}>Welcome to SRS Dashboard</h1>
                   <div style={{
                     background: 'var(--bg-secondary)',
                     padding: '24px',
@@ -53,7 +54,8 @@ const App: React.FC = () => {
                     boxShadow: 'var(--shadow-sm)'
                   }}>
                     <p>Your page content goes here — cards, tables, charts, etc.</p>
-                  </div>
+                  </div> */}
+                  <DashboardPage/>
                 </DashboardLayout>
               </ProtectedRoute>
             }

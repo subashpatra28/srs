@@ -1,0 +1,65 @@
+/* src/components/dashboard/components/LeaveBalanceCard.css — corrected */
+
+.leave-balance-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 1.125rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+}
+
+.leave-balance-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.leave-balance-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.leave-balance-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.leave-balance-numbers {
+    display: flex;
+    align-items: baseline;
+    gap: 0.375rem;
+}
+
+.leave-balance-remaining {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.leave-balance-total {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.leave-balance-track {
+    height: 6px;
+    background: var(--track-bg);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.leave-balance-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.4s ease;
+}
+
+.leave-balance-used {
+    font-size: 0.6875rem;
+    color: var(--text-muted);
+}

@@ -8,6 +8,7 @@ import AuthLayout from "./AuthLayout";
 import SliderCaptcha from "../common/SliderCaptcha";
 import type { LoginFormData, LoginFormErrors } from "../../types/auth.types";
 import "./LoginPage.css";
+// import BugSquashCaptcha from "../common/BugSquashCaptcha";
 
 const LoginPage: React.FC = () => {
     const navigate = useNavigate();
@@ -175,6 +176,15 @@ const LoginPage: React.FC = () => {
                                 if (verified) setCaptchaError("");
                             }}
                         />
+                        {/* <BugSquashCaptcha
+                            key={captchaKey}
+                            targetSquashes={3}
+                            timeLimitMs={8000}
+                            onVerify={(verified) => {
+                                setIsCaptchaVerified(verified);
+                                if (verified) setCaptchaError("");
+                            }}
+                        /> */}
                         {captchaError && (
                             <span className="field-error">{captchaError}</span>
                         )}

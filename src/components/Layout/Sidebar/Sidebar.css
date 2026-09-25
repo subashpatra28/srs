@@ -24,7 +24,7 @@
     align-items: center;
     justify-content: center;
     /* always centered now */
-    padding: 20px 16px;
+    padding: 14px 16px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     min-height: var(--header-height);
 }

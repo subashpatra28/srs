@@ -1,0 +1,42 @@
+/* src/components/Dashboard/Leaves/components/StatusBadge.css */
+
+.status-badge {
+    display: inline-block;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: capitalize;
+    letter-spacing: 0.3px;
+    transition: var(--transition);
+}
+
+.status-pending {
+    background-color: var(--warning-bg);
+    color: var(--warning-color);
+    border: 1px solid var(--warning-color);
+}
+
+.status-pending:hover {
+    filter: brightness(0.95);
+}
+
+.status-approved {
+    background-color: var(--success-bg);
+    color: var(--success-color);
+    border: 1px solid var(--success-color);
+}
+
+.status-approved:hover {
+    filter: brightness(0.95);
+}
+
+.status-rejected {
+    background-color: var(--danger-bg);
+    color: var(--danger-color);
+    border: 1px solid var(--danger-color);
+}
+
+.status-rejected:hover {
+    filter: brightness(0.95);
+}

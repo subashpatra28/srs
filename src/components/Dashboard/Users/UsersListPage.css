@@ -1,0 +1,244 @@
+/* src/components/Dashboard/Users/UsersListPage.css */
+
+.users-list-container {
+    padding: 24px;
+    background-color: var(--bg-primary);
+    min-height: 100vh;
+    transition: var(--transition);
+}
+
+.users-list-container .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+}
+
+.users-list-container .page-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.users-list-container .filters-section {
+    background: var(--bg-secondary);
+    padding: 20px;
+    border-radius: var(--radius-md);
+    margin-bottom: 24px;
+    border: 1px solid var(--border-color);
+}
+
+.users-list-container .search-bar {
+    margin-bottom: 16px;
+}
+
+.users-list-container .search-bar input {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    transition: var(--transition);
+}
+
+.users-list-container .search-bar input:focus {
+    outline: none;
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.users-list-container .filter-group {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.users-list-container .filter-group select {
+    padding: 10px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.users-list-container .filter-group select:focus {
+    outline: none;
+    border-color: var(--accent-color);
+}
+
+.users-list-container .table-container {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    overflow-x: auto;
+    border: 1px solid var(--border-color);
+}
+
+.users-list-container table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.users-list-container th {
+    background-color: var(--hover-bg);
+    padding: 14px 16px;
+    text-align: left;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid var(--border-color);
+}
+
+.users-list-container td {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.users-list-container tr:hover {
+    background-color: var(--hover-bg);
+}
+
+.users-list-container .user-name {
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.users-list-container .role-badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+.role-admin {
+    background-color: var(--purple-bg);
+    color: var(--purple-color);
+}
+
+.role-manager {
+    background-color: var(--info-bg);
+    color: var(--info-color);
+}
+
+.role-employee {
+    background-color: var(--success-bg);
+    color: var(--success-color);
+}
+
+/* Toggle Switch */
+.toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 50px;
+    height: 26px;
+}
+
+.toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--text-muted);
+    transition: var(--transition);
+    border-radius: 26px;
+}
+
+.toggle-slider:before {
+    position: absolute;
+    content: '';
+    height: 20px;
+    width: 20px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: var(--transition);
+    border-radius: 50%;
+}
+
+input:checked+.toggle-slider {
+    background-color: var(--success-color);
+}
+
+input:checked+.toggle-slider:before {
+    transform: translateX(24px);
+}
+
+/* Action Buttons */
+.action-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.btn-icon {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 1rem;
+    transition: var(--transition);
+}
+
+.btn-icon:hover {
+    background: var(--hover-bg);
+}
+
+.btn-view:hover {
+    background: var(--info-bg);
+}
+
+.btn-edit:hover {
+    background: var(--warning-bg);
+}
+
+.loading-state {
+    text-align: center;
+    padding: 60px 20px;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+    .users-list-container {
+        padding: 16px;
+    }
+
+    .users-list-container .page-header {
+        flex-direction: column;
+        gap: 16px;
+        align-items: flex-start;
+    }
+
+    .users-list-container .btn-primary {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .users-list-container .filter-group {
+        flex-direction: column;
+    }
+
+    .users-list-container .filter-group select {
+        width: 100%;
+    }
+}

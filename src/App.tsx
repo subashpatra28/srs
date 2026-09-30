@@ -17,6 +17,16 @@ import MyAttendancePage from './components/Attendance/MyAttendancePage';
 import TeamAttendancePage from './components/Attendance/TeamAttendancePage';
 import AttendanceReportsPage from './components/Attendance/AttendanceReportsPage';
 import './styles/theme.css';
+import { MyLeavesPage } from './components/Dashboard/Leaves/MyLeavesPage';
+import { LeaveApprovalsPage } from './components/Dashboard/Leaves/LeaveApprovalsPage';
+import { LeaveDetailsPage } from './components/Dashboard/Leaves/LeaveDetailsPage';
+import { UsersListPage } from './components/Dashboard/Users/UsersListPage';
+import { AddUserPage } from './components/Dashboard/Users/AddUserPage';
+import { EditUserPage } from './components/Dashboard/Users/EditUserPage';
+import { UserDetailsPage } from './components/Dashboard/Users/UserDetailsPage';
+import { DevicesListPage } from './components/Dashboard/Devices/DevicesListPage';
+import { RegisterDevicePage } from './components/Dashboard/Devices/RegisterDevicePage';
+import { DeviceDetailsPage } from './components/Dashboard/Devices/DeviceDetailsPage';
 
 const App: React.FC = () => {
   return (
@@ -84,7 +94,84 @@ const App: React.FC = () => {
               <DashboardLayout><ChangePassword /></DashboardLayout>
             </ProtectedRoute>
           } />
+          <Route path="/leaves" element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <MyLeavesPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
 
+          <Route path="/leaves/approvals" element={
+            <ProtectedRoute allowedRoles={['admin', 'manager']}>
+              <DashboardLayout>
+                <LeaveApprovalsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/leaves/:id" element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <LeaveDetailsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+          // User Management Routes
+          <Route path="/users" element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <DashboardLayout>
+                <UsersListPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/users/add" element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <DashboardLayout>
+                <AddUserPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/users/edit/:id" element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <DashboardLayout>
+                <EditUserPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/users/:id" element={
+            <ProtectedRoute allowedRoles={['admin', 'manager']}>
+              <DashboardLayout>
+                <UserDetailsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/devices" element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <DashboardLayout>
+                <DevicesListPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/devices/register" element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <DashboardLayout>
+                <RegisterDevicePage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/devices/:id" element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <DashboardLayout>
+                <DeviceDetailsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
           {/* Default redirect */}
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/login" replace />} />

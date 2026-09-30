@@ -1,0 +1,307 @@
+/* src/components/Dashboard/Leaves/LeaveApprovalsPage.css */
+
+.approvals-page {
+    padding: 24px;
+    background-color: var(--bg-primary);
+    min-height: 100vh;
+    transition: var(--transition);
+}
+
+.approvals-page .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+}
+
+.approvals-page .page-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.approvals-page .badge-counter {
+    background-color: var(--accent-color);
+    color: white;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.approvals-page .tabs {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 12px;
+}
+
+.approvals-page .tabs button {
+    padding: 10px 20px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    transition: var(--transition);
+}
+
+.approvals-page .tabs button:hover {
+    background: var(--hover-bg);
+    border-color: var(--accent-color);
+}
+
+.approvals-page .tabs button.active {
+    background: var(--accent-color);
+    color: white;
+    border-color: var(--accent-color);
+}
+
+.approvals-page .approval-table {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    overflow-x: auto;
+    border: 1px solid var(--border-color);
+}
+
+.approvals-page .approval-table table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.approvals-page .approval-table th {
+    background-color: var(--hover-bg);
+    padding: 14px 16px;
+    text-align: left;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid var(--border-color);
+}
+
+.approvals-page .approval-table td {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.approvals-page .approval-table tr:hover {
+    background-color: var(--hover-bg);
+}
+
+.approvals-page .approval-table tr:last-child td {
+    border-bottom: none;
+}
+
+.approvals-page .emp-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.approvals-page .emp-info strong {
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.approvals-page .emp-info small {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    margin-top: 2px;
+}
+
+.approvals-page .btn-approve {
+    background-color: var(--success-color);
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 500;
+    margin-right: 8px;
+    transition: var(--transition);
+}
+
+.approvals-page .btn-approve:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+}
+
+.approvals-page .btn-reject {
+    background-color: var(--danger-color);
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: var(--transition);
+}
+
+.approvals-page .btn-reject:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+}
+
+.approvals-page .btn-view {
+    background-color: var(--info-color);
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: var(--transition);
+}
+
+.approvals-page .btn-view:hover {
+    filter: brightness(1.1);
+}
+
+.approvals-page .loading-state {
+    text-align: center;
+    padding: 60px 20px;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+}
+
+/* Modal Styles */
+.approvals-page .modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    backdrop-filter: blur(2px);
+}
+
+.approvals-page .modal-content {
+    background: var(--bg-secondary);
+    padding: 30px;
+    border-radius: var(--radius-md);
+    width: 500px;
+    max-width: 90%;
+    box-shadow: var(--shadow-lg);
+    animation: modalSlideIn 0.3s ease;
+}
+
+@keyframes modalSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.approvals-page .modal-content h3 {
+    margin: 0 0 20px 0;
+    color: var(--text-primary);
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.approvals-page .modal-content textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 0.9rem;
+    resize: vertical;
+    min-height: 100px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    transition: var(--transition);
+}
+
+.approvals-page .modal-content textarea:focus {
+    outline: none;
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.approvals-page .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.approvals-page .modal-footer button {
+    padding: 10px 24px;
+    border-radius: var(--radius-sm);
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: var(--transition);
+    border: none;
+}
+
+.approvals-page .modal-footer .btn-secondary {
+    background-color: var(--text-muted);
+    color: white;
+}
+
+.approvals-page .modal-footer .btn-secondary:hover {
+    filter: brightness(1.1);
+}
+
+.approvals-page .modal-footer .btn-danger {
+    background-color: var(--danger-color);
+    color: white;
+}
+
+.approvals-page .modal-footer .btn-danger:hover {
+    filter: brightness(1.1);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .approvals-page {
+        padding: 16px;
+    }
+
+    .approvals-page .page-header {
+        flex-direction: column;
+        gap: 16px;
+        align-items: flex-start;
+    }
+
+    .approvals-page .tabs {
+        flex-wrap: wrap;
+    }
+
+    .approvals-page .tabs button {
+        padding: 8px 16px;
+        font-size: 0.85rem;
+    }
+
+    .approvals-page .approval-table {
+        font-size: 0.85rem;
+    }
+
+    .approvals-page .approval-table th,
+    .approvals-page .approval-table td {
+        padding: 10px 12px;
+    }
+}

@@ -1,0 +1,170 @@
+/* src/components/Dashboard/Users/UserFormPage.css */
+
+.user-form-container {
+    padding: 24px;
+    background-color: var(--bg-primary);
+    min-height: 100vh;
+    transition: var(--transition);
+}
+
+.user-form-container .form-header {
+    margin-bottom: 24px;
+}
+
+.user-form-container .back-btn {
+    background: none;
+    border: none;
+    color: var(--accent-color);
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: 500;
+    padding: 8px 0;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: var(--transition);
+}
+
+.user-form-container .back-btn:hover {
+    color: var(--accent-hover);
+    transform: translateX(-4px);
+}
+
+.user-form-container .form-header h2 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.user-form-container .error-message {
+    background: var(--danger-bg);
+    color: var(--danger-color);
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 0.9rem;
+    border: 1px solid var(--danger-color);
+    margin-bottom: 20px;
+}
+
+.user-form-container .user-form {
+    background: var(--bg-secondary);
+    padding: 32px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    /* max-width: 900px; */
+}
+
+.user-form-container .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+.user-form-container .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.user-form-container .form-group label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.user-form-container .form-group input,
+.user-form-container .form-group select {
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    transition: var(--transition);
+}
+
+.user-form-container .form-group input:focus,
+.user-form-container .form-group select:focus {
+    outline: none;
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.user-form-container .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-color);
+}
+
+.user-form-container .form-actions button {
+    padding: 12px 24px;
+    border-radius: var(--radius-sm);
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: var(--transition);
+    border: none;
+}
+
+.user-form-container .btn-primary {
+    background-color: var(--accent-color);
+    color: white;
+}
+
+.user-form-container .btn-primary:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+    transform: translateY(-1px);
+}
+
+.user-form-container .btn-secondary {
+    background-color: var(--text-muted);
+    color: white;
+}
+
+.user-form-container .btn-secondary:hover {
+    filter: brightness(1.1);
+}
+
+.user-form-container .btn-danger-outline {
+    background-color: transparent;
+    color: var(--danger-color);
+    border: 1px solid var(--danger-color);
+}
+
+.user-form-container .btn-danger-outline:hover {
+    background-color: var(--danger-bg);
+}
+
+.user-form-container button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+@media (max-width: 768px) {
+    .user-form-container {
+        padding: 16px;
+    }
+
+    .user-form-container .user-form {
+        padding: 20px;
+    }
+
+    .user-form-container .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .user-form-container .form-actions {
+        flex-direction: column-reverse;
+    }
+
+    .user-form-container .form-actions button {
+        width: 100%;
+    }
+}

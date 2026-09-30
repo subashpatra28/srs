@@ -10,6 +10,7 @@ import {
     TimeRange,
     ChartData,
     ReportFilters,
+    EmployeeReport,
 } from '../../../types/reports.types';
 import './ReportsDashboardPage.css';
 
@@ -20,13 +21,11 @@ export const ReportsDashboardPage: React.FC = () => {
     const [departmentStats, setDepartmentStats] = useState<DepartmentStats[]>([]);
     const [attendanceChart, setAttendanceChart] = useState<ChartData[]>([]);
     const [leaveChart, setLeaveChart] = useState<ChartData[]>([]);
+    const [employeeReport, setEmployeeReport] = useState<EmployeeReport[]>([]);
     const [selectedReportType, setSelectedReportType] = useState<ReportType>('attendance');
     const [timeRange, setTimeRange] = useState<TimeRange>('month');
-
-    // ✅ FIX: Add state for custom date range
     const [startDate, setStartDate] = useState<string>('');
     const [endDate, setEndDate] = useState<string>('');
-
     const [loading, setLoading] = useState(true);
     const [exporting, setExporting] = useState(false);
 
@@ -41,6 +40,7 @@ export const ReportsDashboardPage: React.FC = () => {
                     departments,
                     attChart,
                     leaveChartData,
+                    empReport,
                 ] = await Promise.all([
                     reportsService.getAttendanceSummary(),
                     reportsService.getMonthlyOverview(),
@@ -48,6 +48,7 @@ export const ReportsDashboardPage: React.FC = () => {
                     reportsService.getDepartmentStats(),
                     reportsService.getAttendanceChart(timeRange),
                     reportsService.getLeaveChart(timeRange),
+                    reportsService.getEmployeeReport(),
                 ]);
                 setAttendanceSummary(attendance);
                 setMonthlyOverview(monthly);
@@ -55,6 +56,7 @@ export const ReportsDashboardPage: React.FC = () => {
                 setDepartmentStats(departments);
                 setAttendanceChart(attChart);
                 setLeaveChart(leaveChartData);
+                setEmployeeReport(empReport);
             } catch (error) {
                 console.error('Error loading reports:', error);
             } finally {
@@ -71,7 +73,6 @@ export const ReportsDashboardPage: React.FC = () => {
             const filters: ReportFilters = {
                 type: selectedReportType,
                 timeRange: timeRange,
-                // ✅ FIX: Include custom dates when timeRange is 'custom'
                 ...(timeRange === 'custom' && {
                     startDate: startDate || undefined,
                     endDate: endDate || undefined,
@@ -87,7 +88,6 @@ export const ReportsDashboardPage: React.FC = () => {
         }
     };
 
-    // ✅ FIX: Validate custom date range
     const isCustomDateValid = () => {
         if (timeRange !== 'custom') return true;
         return startDate && endDate && new Date(startDate) <= new Date(endDate);
@@ -107,7 +107,6 @@ export const ReportsDashboardPage: React.FC = () => {
                             value={timeRange}
                             onChange={(e) => {
                                 setTimeRange(e.target.value as TimeRange);
-                                // Reset dates when switching away from custom
                                 if (e.target.value !== 'custom') {
                                     setStartDate('');
                                     setEndDate('');
@@ -123,7 +122,6 @@ export const ReportsDashboardPage: React.FC = () => {
                             <option value="custom">Custom Range</option>
                         </select>
 
-                        {/* ✅ FIX: Show date pickers when custom range is selected */}
                         {timeRange === 'custom' && (
                             <div className="custom-date-range">
                                 <input
@@ -131,7 +129,6 @@ export const ReportsDashboardPage: React.FC = () => {
                                     value={startDate}
                                     onChange={(e) => setStartDate(e.target.value)}
                                     className="date-input"
-                                    placeholder="Start Date"
                                     max={endDate || new Date().toISOString().split('T')[0]}
                                 />
                                 <span className="date-separator">to</span>
@@ -140,7 +137,6 @@ export const ReportsDashboardPage: React.FC = () => {
                                     value={endDate}
                                     onChange={(e) => setEndDate(e.target.value)}
                                     className="date-input"
-                                    placeholder="End Date"
                                     min={startDate}
                                     max={new Date().toISOString().split('T')[0]}
                                 />
@@ -186,7 +182,7 @@ export const ReportsDashboardPage: React.FC = () => {
                 </div>
 
                 <div className="stat-card">
-                    <div className="stat-icon leave">️</div>
+                    <div className="stat-icon leave">🏖️</div>
                     <div className="stat-content">
                         <h3>Pending Leaves</h3>
                         <div className="stat-value">{leaveReport?.pendingRequests}</div>
@@ -232,116 +228,234 @@ export const ReportsDashboardPage: React.FC = () => {
                 </button>
             </div>
 
-            {/* Charts Section */}
-            <div className="charts-section">
-                <div className="chart-card">
-                    <div className="chart-header">
-                        <h3>Attendance Overview</h3>
-                    </div>
-                    <div className="chart-body">
-                        <div className="bar-chart">
-                            {attendanceChart.map((data, index) => (
-                                <div key={index} className="bar-item">
-                                    <div
-                                        className="bar"
-                                        style={{
-                                            height: `${(data.value / 150) * 100}%`,
-                                            backgroundColor: data.color || 'var(--accent-color)',
-                                        }}
-                                    >
-                                        <span className="bar-value">{data.value}</span>
-                                    </div>
-                                    <span className="bar-label">{data.label}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
+            {/* ✅ FIX: Conditional Content Based on selectedReportType */}
 
-                <div className="chart-card">
-                    <div className="chart-header">
-                        <h3>Leave Distribution</h3>
-                    </div>
-                    <div className="chart-body">
-                        <div className="pie-chart">
-                            {leaveChart.map((data, index) => (
-                                <div key={index} className="pie-item">
-                                    <div
-                                        className="pie-segment"
-                                        style={{
-                                            backgroundColor: data.color,
-                                            flex: data.value,
-                                        }}
-                                    >
-                                        <span className="pie-label">{data.label}</span>
-                                        <span className="pie-value">{data.value}</span>
+            {/* Attendance Report Content */}
+            {selectedReportType === 'attendance' && (
+                <div className="report-content">
+                    <div className="charts-section">
+                        <div className="chart-card">
+                            <div className="chart-header">
+                                <h3>Attendance Overview</h3>
+                            </div>
+                            <div className="chart-body">
+                                <div className="bar-chart">
+                                    {attendanceChart.map((data, index) => (
+                                        <div key={index} className="bar-item">
+                                            <div
+                                                className="bar"
+                                                style={{
+                                                    height: `${(data.value / 150) * 100}%`,
+                                                    backgroundColor: data.color || 'var(--accent-color)',
+                                                }}
+                                            >
+                                                <span className="bar-value">{data.value}</span>
+                                            </div>
+                                            <span className="bar-label">{data.label}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="chart-card">
+                            <div className="chart-header">
+                                <h3>Attendance Summary</h3>
+                            </div>
+                            <div className="chart-body">
+                                <div className="summary-grid">
+                                    <div className="summary-item">
+                                        <div className="summary-value">{attendanceSummary?.presentToday}</div>
+                                        <div className="summary-label">Present</div>
+                                    </div>
+                                    <div className="summary-item">
+                                        <div className="summary-value">{attendanceSummary?.absentToday}</div>
+                                        <div className="summary-label">Absent</div>
+                                    </div>
+                                    <div className="summary-item">
+                                        <div className="summary-value">{attendanceSummary?.lateToday}</div>
+                                        <div className="summary-label">Late</div>
+                                    </div>
+                                    <div className="summary-item">
+                                        <div className="summary-value">{attendanceSummary?.onLeave}</div>
+                                        <div className="summary-label">On Leave</div>
                                     </div>
                                 </div>
-                            ))}
-                        </div>
-                        <div className="pie-legend">
-                            {leaveChart.map((data, index) => (
-                                <div key={index} className="legend-item">
-                                    <span
-                                        className="legend-color"
-                                        style={{ backgroundColor: data.color }}
-                                    ></span>
-                                    <span>{data.label}</span>
-                                </div>
-                            ))}
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            )}
 
-            {/* Department Stats Table */}
-            <div className="department-stats-card">
-                <div className="card-header">
-                    <h3>Department-wise Statistics</h3>
-                </div>
-                <div className="card-body">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Department</th>
-                                <th>Employees</th>
-                                <th>Present Today</th>
-                                <th>Attendance Rate</th>
-                                <th>Leave Utilization</th>
-                                <th>Avg. Work Hours</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {departmentStats.map((dept) => (
-                                <tr key={dept.department}>
-                                    <td>{dept.department}</td>
-                                    <td>{dept.totalEmployees}</td>
-                                    <td>{dept.presentToday}</td>
-                                    <td>
-                                        <div className="progress-bar">
+            {/* Leave Report Content */}
+            {selectedReportType === 'leave' && (
+                <div className="report-content">
+                    <div className="charts-section">
+                        <div className="chart-card">
+                            <div className="chart-header">
+                                <h3>Leave Distribution</h3>
+                            </div>
+                            <div className="chart-body">
+                                <div className="pie-chart">
+                                    {leaveChart.map((data, index) => (
+                                        <div key={index} className="pie-item">
                                             <div
-                                                className="progress-fill"
-                                                style={{ width: `${dept.attendanceRate}%` }}
-                                            ></div>
-                                            <span>{dept.attendanceRate}%</span>
+                                                className="pie-segment"
+                                                style={{
+                                                    backgroundColor: data.color,
+                                                    flex: data.value,
+                                                }}
+                                            >
+                                                <span className="pie-label">{data.label}</span>
+                                                <span className="pie-value">{data.value}</span>
+                                            </div>
                                         </div>
-                                    </td>
-                                    <td>
-                                        <div className="progress-bar">
-                                            <div
-                                                className="progress-fill leave"
-                                                style={{ width: `${dept.leaveUtilization}%` }}
-                                            ></div>
-                                            <span>{dept.leaveUtilization}%</span>
+                                    ))}
+                                </div>
+                                <div className="pie-legend">
+                                    {leaveChart.map((data, index) => (
+                                        <div key={index} className="legend-item">
+                                            <span
+                                                className="legend-color"
+                                                style={{ backgroundColor: data.color }}
+                                            ></span>
+                                            <span>{data.label}</span>
                                         </div>
-                                    </td>
-                                    <td>{dept.averageWorkHours}h</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="chart-card">
+                            <div className="chart-header">
+                                <h3>Leave Summary</h3>
+                            </div>
+                            <div className="chart-body">
+                                <div className="summary-grid">
+                                    <div className="summary-item">
+                                        <div className="summary-value">{leaveReport?.totalRequests}</div>
+                                        <div className="summary-label">Total Requests</div>
+                                    </div>
+                                    <div className="summary-item">
+                                        <div className="summary-value">{leaveReport?.pendingRequests}</div>
+                                        <div className="summary-label">Pending</div>
+                                    </div>
+                                    <div className="summary-item">
+                                        <div className="summary-value">{leaveReport?.approvedRequests}</div>
+                                        <div className="summary-label">Approved</div>
+                                    </div>
+                                    <div className="summary-item">
+                                        <div className="summary-value">{leaveReport?.rejectedRequests}</div>
+                                        <div className="summary-label">Rejected</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            </div>
+            )}
+
+            {/* Employee Report Content */}
+            {selectedReportType === 'employee' && (
+                <div className="report-content">
+                    <div className="employee-report-card">
+                        <div className="card-header">
+                            <h3>Employee Attendance Report</h3>
+                        </div>
+                        <div className="card-body">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Employee ID</th>
+                                        <th>Name</th>
+                                        <th>Department</th>
+                                        <th>Present Days</th>
+                                        <th>Absent Days</th>
+                                        <th>Late Days</th>
+                                        <th>Leave Days</th>
+                                        <th>Attendance Rate</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {employeeReport.map((emp) => (
+                                        <tr key={emp.employeeId}>
+                                            <td>{emp.employeeId}</td>
+                                            <td>{emp.employeeName}</td>
+                                            <td>{emp.department}</td>
+                                            <td>{emp.presentDays}</td>
+                                            <td>{emp.absentDays}</td>
+                                            <td>{emp.lateDays}</td>
+                                            <td>{emp.leaveDays}</td>
+                                            <td>
+                                                <div className="progress-bar">
+                                                    <div
+                                                        className="progress-fill"
+                                                        style={{ width: `${emp.attendanceRate}%` }}
+                                                    ></div>
+                                                    <span>{emp.attendanceRate}%</span>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Department Report Content */}
+            {selectedReportType === 'department' && (
+                <div className="report-content">
+                    <div className="department-stats-card">
+                        <div className="card-header">
+                            <h3>Department-wise Statistics</h3>
+                        </div>
+                        <div className="card-body">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Department</th>
+                                        <th>Employees</th>
+                                        <th>Present Today</th>
+                                        <th>Attendance Rate</th>
+                                        <th>Leave Utilization</th>
+                                        <th>Avg. Work Hours</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {departmentStats.map((dept) => (
+                                        <tr key={dept.department}>
+                                            <td>{dept.department}</td>
+                                            <td>{dept.totalEmployees}</td>
+                                            <td>{dept.presentToday}</td>
+                                            <td>
+                                                <div className="progress-bar">
+                                                    <div
+                                                        className="progress-fill"
+                                                        style={{ width: `${dept.attendanceRate}%` }}
+                                                    ></div>
+                                                    <span>{dept.attendanceRate}%</span>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div className="progress-bar">
+                                                    <div
+                                                        className="progress-fill leave"
+                                                        style={{ width: `${dept.leaveUtilization}%` }}
+                                                    ></div>
+                                                    <span>{dept.leaveUtilization}%</span>
+                                                </div>
+                                            </td>
+                                            <td>{dept.averageWorkHours}h</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

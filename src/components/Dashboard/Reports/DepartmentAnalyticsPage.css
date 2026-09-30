@@ -45,9 +45,72 @@
 .department-analytics-container .header-actions {
     display: flex;
     gap: 12px;
-    align-items: center;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+.department-analytics-container .time-range-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+}
+.department-analytics-container .time-range-selector {
+    padding: 10px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: var(--transition);
+    min-width: 150px;
 }
 
+.department-analytics-container .time-range-selector:focus {
+    outline: none;
+    border-color: var(--accent-color);
+}
+
+.department-analytics-container .custom-date-range {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px;
+    background: var(--hover-bg);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color);
+}
+
+.department-analytics-container .date-input {
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.department-analytics-container .date-input:focus {
+    outline: none;
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.department-analytics-container .date-separator {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.department-analytics-container .date-error {
+    color: var(--danger-color);
+    font-size: 0.8rem;
+    font-weight: 500;
+    width: 100%;
+}
 .department-analytics-container .department-selector {
     padding: 10px 16px;
     border: 1px solid var(--border-color);
@@ -349,4 +412,20 @@
         flex-direction: column;
         align-items: center;
     }
+        .department-analytics-container .time-range-container {
+            width: 100%;
+        }
+    
+        .department-analytics-container .time-range-selector {
+            width: 100%;
+        }
+    
+        .department-analytics-container .custom-date-range {
+            flex-direction: column;
+            width: 100%;
+        }
+    
+        .department-analytics-container .date-input {
+            width: 100%;
+        }
 }

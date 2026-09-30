@@ -472,3 +472,98 @@ flex-wrap: wrap;
               width: 100%;
           }
 }
+/* Add to ReportsDashboardPage.css */
+
+.reports-dashboard-container .report-content {
+    animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.reports-dashboard-container .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 16px;
+}
+
+.reports-dashboard-container .summary-item {
+    text-align: center;
+    padding: 16px;
+    background: var(--hover-bg);
+    border-radius: var(--radius-sm);
+}
+
+.reports-dashboard-container .summary-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--accent-color);
+    margin-bottom: 4px;
+}
+
+.reports-dashboard-container .summary-label {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.reports-dashboard-container .employee-report-card {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--border-color);
+    overflow: hidden;
+}
+
+.reports-dashboard-container .employee-report-card .card-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--hover-bg);
+}
+
+.reports-dashboard-container .employee-report-card .card-header h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.reports-dashboard-container .employee-report-card .card-body {
+    padding: 24px;
+    overflow-x: auto;
+}
+
+.reports-dashboard-container .employee-report-card table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.reports-dashboard-container .employee-report-card th {
+    background-color: var(--hover-bg);
+    padding: 14px 16px;
+    text-align: left;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    border-bottom: 2px solid var(--border-color);
+}
+
+.reports-dashboard-container .employee-report-card td {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.reports-dashboard-container .employee-report-card tr:hover {
+    background-color: var(--hover-bg);
+}

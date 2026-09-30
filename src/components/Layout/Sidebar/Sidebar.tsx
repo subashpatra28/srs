@@ -6,7 +6,9 @@ import {
     FiHome, FiGrid, FiUsers, FiFileText, FiSettings,
     FiBarChart2, FiMessageSquare, FiChevronDown, FiChevronsLeft,
     FiChevronsRight, FiLogOut, FiHelpCircle,
-    FiLock
+    FiLock,
+    FiUserCheck,
+    FiCalendar
 } from 'react-icons/fi';
 import { type MenuItem } from '../../../types';
 import { useAuth } from '../../../context/useAuth';
@@ -29,6 +31,19 @@ const menuItems: MenuItem[] = [
         ],
     },
     { id: 'users', label: 'Users', icon: <FiUsers />, path: '/users' },
+
+    // NEW: Attendance Menu Items
+    { id: 'my-attendance', label: 'My Attendance', icon: <FiCalendar />, path: '/attendance' },
+    {
+        id: 'team-attendance',
+        label: 'Team Attendance',
+        icon: <FiUserCheck />,
+        children: [
+            { id: 'team-list', label: 'Team List', icon: null, path: '/attendance/team' },
+            { id: 'reports', label: 'Reports', icon: null, path: '/attendance/reports' },
+        ],
+    },
+
     { id: 'reports', label: 'Reports', icon: <FiBarChart2 />, path: '/reports' },
     { id: 'documents', label: 'Documents', icon: <FiFileText />, path: '/documents' },
     { id: 'messages', label: 'Messages', icon: <FiMessageSquare />, badge: 12, path: '/messages' },
@@ -41,14 +56,21 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
     const { logout } = useAuth();
     const navigate = useNavigate();
 
+    const handleNavigation = (path?: string) => {
+        if (path) {
+            navigate(path);
+            closeMobile();
+        }
+    };
+
     const handleParentClick = (item: MenuItem) => {
         if (item.children) {
             if (!isCollapsed) {
                 setExpandedMenu(expandedMenu === item.id ? null : item.id);
             }
-        } else {
+        } else if (item.path) {
             setActiveItem(item.id);
-            closeMobile();
+            handleNavigation(item.path);
         }
     };
 
@@ -105,15 +127,19 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
                             {item.children && (
                                 <div
                                     className={`submenu 
-                    ${!isCollapsed && expandedMenu === item.id ? 'open' : ''} 
-                    ${isCollapsed ? 'flyout-menu' : ''}`}
+                                    ${!isCollapsed && expandedMenu === item.id ? 'open' : ''} 
+                                    ${isCollapsed ? 'flyout-menu' : ''}`}
                                 >
                                     {isCollapsed && <div className="flyout-header">{item.label}</div>}
                                     {item.children.map((child) => (
                                         <div
                                             key={child.id}
                                             className={`submenu-item ${activeItem === child.id ? 'active' : ''}`}
-                                            onClick={() => { setActiveItem(child.id); closeMobile(); }}
+                                            onClick={() => {
+                                                setActiveItem(child.id);
+                                                handleNavigation(child.path); // ✅ FIXED: Added navigation
+                                                closeMobile();
+                                            }}
                                         >
                                             {!isCollapsed && <span className="submenu-dot" />}
                                             {child.label}

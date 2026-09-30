@@ -1,15 +1,16 @@
 // src/components/common/ProtectedRoute.tsx
 
-import React, {type ReactNode } from "react";
+import React, { type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
 
 interface ProtectedRouteProps {
     children: ReactNode;
+    allowedRoles?: string[];
 }
 
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-    const { isAuthenticated, loading } = useAuth();
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => { // FIXED: Added allowedRoles
+    const { isAuthenticated, loading, user } = useAuth(); // FIXED: Added user
 
     if (loading) {
         return (
@@ -21,13 +22,19 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
                     height: "100vh",
                 }}
             >
-                Loading...
+                <div className="loading-spinner" />
+                <p>Loading...</p>
             </div>
         );
     }
 
     if (!isAuthenticated) {
         return <Navigate to="/login" replace />;
+    }
+
+    // FIXED: Now allowedRoles and user are defined
+    if (allowedRoles && user && !allowedRoles.includes(user.role)) {
+        return <Navigate to="/dashboard" replace />;
     }
 
     return <>{children}</>;

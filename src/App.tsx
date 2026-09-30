@@ -12,70 +12,82 @@ import ChangePassword from './components/Settings/ChangePassword';
 import EditProfile from './components/Profile/EditProfile';
 import MyProfile from './components/Profile/MyProfile';
 
+// NEW: Attendance Pages
+import MyAttendancePage from './components/Attendance/MyAttendancePage';
+import TeamAttendancePage from './components/Attendance/TeamAttendancePage';
+import AttendanceReportsPage from './components/Attendance/AttendanceReportsPage';
+import './styles/theme.css';
+
 const App: React.FC = () => {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
           {/* Public Auth Routes */}
-          <Route
-            path="/login"
-            element={
-              <PublicRoute>
-                <LoginPage />
-              </PublicRoute>
-            }
-          />
-          <Route
-            path="/forgot-password"
-            element={
-              <PublicRoute>
-                <ForgotPasswordPage />
-              </PublicRoute>
-            }
-          />
-          <Route
-            path="/reset-password/:token"
-            element={
-              <PublicRoute>
-                <ResetPasswordPage />
-              </PublicRoute>
-            }
-          />
+          <Route path="/login" element={
+            <PublicRoute><LoginPage /></PublicRoute>
+          } />
+          <Route path="/forgot-password" element={
+            <PublicRoute><ForgotPasswordPage /></PublicRoute>
+          } />
+          <Route path="/reset-password/:token" element={
+            <PublicRoute><ResetPasswordPage /></PublicRoute>
+          } />
 
-          {/* Protected Routes */}
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <DashboardLayout>
-                  {/* <h1 style={{ marginBottom: '20px' }}>Welcome to SRS Dashboard</h1>
-                  <div style={{
-                    background: 'var(--bg-secondary)',
-                    padding: '24px',
-                    borderRadius: 'var(--radius-md)',
-                    boxShadow: 'var(--shadow-sm)'
-                  }}>
-                    <p>Your page content goes here — cards, tables, charts, etc.</p>
-                  </div> */}
-                  <DashboardPage />
-                </DashboardLayout>
-              </ProtectedRoute>
-            }
-          />
+          {/* Protected Routes - Each with DashboardLayout */}
+          <Route path="/dashboard" element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <DashboardPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/attendance" element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <MyAttendancePage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/attendance/team" element={
+            <ProtectedRoute allowedRoles={['admin', 'manager']}>
+              <DashboardLayout>
+                <TeamAttendancePage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/attendance/reports" element={
+            <ProtectedRoute allowedRoles={['admin', 'manager']}>
+              <DashboardLayout>
+                <AttendanceReportsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/profile" element={
+            <ProtectedRoute>
+              <DashboardLayout><MyProfile /></DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/profile/edit" element={
+            <ProtectedRoute>
+              <DashboardLayout><EditProfile /></DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/settings/change-password" element={
+            <ProtectedRoute>
+              <DashboardLayout><ChangePassword /></DashboardLayout>
+            </ProtectedRoute>
+          } />
 
           {/* Default redirect */}
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
-          <Route path="/profile" element={<ProtectedRoute>
-            <DashboardLayout><MyProfile /></DashboardLayout>
-          </ProtectedRoute>} />
-          <Route path="/profile/edit" element={<ProtectedRoute>
-            <DashboardLayout><EditProfile /></DashboardLayout>
-          </ProtectedRoute>} />
-          <Route path="/settings/change-password" element={<ProtectedRoute>
-            <DashboardLayout><ChangePassword /></DashboardLayout>
-          </ProtectedRoute>} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

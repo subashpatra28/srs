@@ -6,8 +6,7 @@ import {
     FiHome, FiGrid, FiUsers, FiFileText, FiSettings,
     FiBarChart2, FiMessageSquare, FiChevronDown, FiChevronsLeft,
     FiChevronsRight, FiLogOut, FiHelpCircle,
-    FiLock, FiUserCheck, FiCalendar, FiCheckCircle,
-    FiMonitor
+    FiLock, FiUserCheck, FiCalendar, FiCheckCircle, FiMonitor
 } from 'react-icons/fi';
 import { type MenuItem } from '../../../types';
 import { useAuth } from '../../../context/useAuth';
@@ -30,7 +29,6 @@ const menuItems: MenuItem[] = [
             { id: 'new-project', label: 'New Project', icon: null, path: '/projects/new' },
         ],
     },
-    // ✅ REMOVED: Duplicate 'users' entry was here
 
     // Attendance Menu Items
     { id: 'my-attendance', label: 'My Attendance', icon: <FiCalendar />, path: '/attendance' },
@@ -44,15 +42,28 @@ const menuItems: MenuItem[] = [
         ],
     },
 
-    // ✅ ADDED: User Management (Admin Only) - Unique ID
-    { id: 'user-management', label: 'Users', icon: <FiUsers />, path: '/users' },
-
     // Leave Management Menu Items
     { id: 'my-leaves', label: 'My Leaves', icon: <BsFillCalendarCheckFill />, path: '/leaves' },
     { id: 'leave-approvals', label: 'Leave Approvals', icon: <FiCheckCircle />, path: '/leaves/approvals' },
+
+    // ✅ FIX: User Management (Admin Only) - Unique ID
+    { id: 'user-management', label: 'Users', icon: <FiUsers />, path: '/users' },
+
+    // ✅ FIX: Device Management (Admin Only) - Unique ID
     { id: 'device-management', label: 'Devices', icon: <FiMonitor />, path: '/devices' },
+
+    // ✅ FIX: Reports & Analytics - Changed from 'reports' to 'reports-analytics'
+    {
+        id: 'reports-analytics',
+        label: 'Reports',
+        icon: <FiBarChart2 />,
+        children: [
+            { id: 'reports-dashboard', label: 'Reports Dashboard', icon: null, path: '/reports' },
+            { id: 'department-analytics', label: 'Departments', icon: null, path: '/reports/departments' },
+        ],
+    },
+
     // Other Menu Items
-    { id: 'reports', label: 'Reports', icon: <FiBarChart2 />, path: '/reports' },
     { id: 'documents', label: 'Documents', icon: <FiFileText />, path: '/documents' },
     { id: 'messages', label: 'Messages', icon: <FiMessageSquare />, badge: 12, path: '/messages' },
     {
@@ -94,12 +105,26 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
         navigate('/login', { replace: true });
     };
 
-    // ✅ Filter menu items based on user role
+    // Filter menu items based on user role
     const filteredMenuItems = menuItems.filter((item) => {
+        // User Management - Admin only
         if (item.id === 'user-management' && user?.role !== 'admin') {
             return false;
         }
+        // Leave Approvals - Admin & Manager only
         if (item.id === 'leave-approvals' && !['admin', 'manager'].includes(user?.role || '')) {
+            return false;
+        }
+        // Device Management - Admin only
+        if (item.id === 'device-management' && user?.role !== 'admin') {
+            return false;
+        }
+        // Reports & Analytics - Admin & Manager only
+        if (item.id === 'reports-analytics' && !['admin', 'manager'].includes(user?.role || '')) {
+            return false;
+        }
+        // Team Attendance - Admin & Manager only
+        if (item.id === 'team-attendance' && !['admin', 'manager'].includes(user?.role || '')) {
             return false;
         }
         return true;
@@ -125,7 +150,6 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
 
                 {/* Menu */}
                 <nav className="sidebar-menu">
-                    {/* ✅ FIX: Use filteredMenuItems instead of menuItems */}
                     {filteredMenuItems.map((item) => (
                         <div
                             key={item.id}

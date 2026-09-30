@@ -27,6 +27,8 @@ import { UserDetailsPage } from './components/Dashboard/Users/UserDetailsPage';
 import { DevicesListPage } from './components/Dashboard/Devices/DevicesListPage';
 import { RegisterDevicePage } from './components/Dashboard/Devices/RegisterDevicePage';
 import { DeviceDetailsPage } from './components/Dashboard/Devices/DeviceDetailsPage';
+import { ReportsDashboardPage } from './components/Dashboard/Reports/ReportsDashboardPage';
+import { DepartmentAnalyticsPage } from './components/Dashboard/Reports/DepartmentAnalyticsPage';
 
 const App: React.FC = () => {
   return (
@@ -169,6 +171,21 @@ const App: React.FC = () => {
             <ProtectedRoute allowedRoles={['admin']}>
               <DashboardLayout>
                 <DeviceDetailsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/reports" element={
+            <ProtectedRoute allowedRoles={['admin', 'manager']}>
+              <DashboardLayout>
+                <ReportsDashboardPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/reports/departments" element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <DashboardLayout>
+                <DepartmentAnalyticsPage />
               </DashboardLayout>
             </ProtectedRoute>
           } />

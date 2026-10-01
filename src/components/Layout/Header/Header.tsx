@@ -3,13 +3,15 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-    FiMenu, FiSearch, FiBell, FiMoon, FiSun,
-    FiSettings, FiUser, FiLogOut, FiChevronDown
+    FiMenu, FiBell, FiMoon, FiSun,
+    FiSettings, FiUser, FiLogOut, FiChevronDown, FiCheck
 } from 'react-icons/fi';
-import { type NotificationItem } from '../../../types';
+import { notificationService } from '../../../services/notificationService';
+import { Notification, NotificationType } from '../../../types/notifications.types';
 import { useAuth } from '../../../context/useAuth';
 import './Header.css';
-import {currentUser as user} from "../../../data/currentUser"
+import { currentUser as user } from "../../../data/currentUser";
+
 interface HeaderProps {
     toggleSidebar: () => void;
     toggleMobileSidebar: () => void;
@@ -17,28 +19,39 @@ interface HeaderProps {
     toggleTheme: () => void;
 }
 
-const notifications: NotificationItem[] = [
-    { id: '1', title: 'New Requirement Added', message: 'SRS-102 was added to project.', time: '2m ago', isRead: false, type: 'info' },
-    { id: '2', title: 'Review Completed', message: 'John approved SRS-098.', time: '1h ago', isRead: false, type: 'success' },
-    { id: '3', title: 'Deadline Approaching', message: 'Document review due tomorrow.', time: '3h ago', isRead: true, type: 'warning' },
-];
-
-// const user: UserProfile = {
-//     name: 'Alex Morgan',
-//     email: 'alex.morgan@srsportal.com',
-//     avatar: 'AM',
-//     role: 'Project Manager',
-// };
-
 const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: HeaderProps) => {
     const [showNotifications, setShowNotifications] = useState(false);
     const [showProfile, setShowProfile] = useState(false);
+    const [notifications, setNotifications] = useState<Notification[]>([]);
+    const [unreadCount, setUnreadCount] = useState<number>(0);
+    const [loading, setLoading] = useState(false);
+
     const notifRef = useRef<HTMLDivElement>(null);
     const profileRef = useRef<HTMLDivElement>(null);
     const { logout } = useAuth();
     const navigate = useNavigate();
 
-    const unreadCount = notifications.filter(n => !n.isRead).length;
+    useEffect(() => {
+        const loadNotifications = async () => {
+            setLoading(true);
+            try {
+                const [notifData, count] = await Promise.all([
+                    notificationService.getNotifications({ status: 'Unread' }),
+                    notificationService.getUnreadCount(),
+                ]);
+                setNotifications(notifData.notifications.slice(0, 5));
+                setUnreadCount(count);
+            } catch (error) {
+                console.error('Error loading notifications:', error);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        loadNotifications();
+        const interval = setInterval(loadNotifications, 30000);
+        return () => clearInterval(interval);
+    }, []);
 
     useEffect(() => {
         const handleClickOutside = (e: MouseEvent) => {
@@ -58,6 +71,7 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
         await logout();
         navigate('/login', { replace: true });
     };
+
     const goToProfile = () => {
         setShowProfile(false);
         navigate('/profile');
@@ -65,8 +79,35 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
 
     const goToSettings = () => {
         setShowProfile(false);
-        navigate('/settings/change-password');
+        navigate('/settings/system');
     };
+
+    const goToNotifications = () => {
+        setShowNotifications(false);
+        navigate('/notifications');
+    };
+
+    const handleMarkAllRead = async () => {
+        try {
+            await notificationService.markAllAsRead();
+            setUnreadCount(0);
+            setNotifications([]);
+        } catch (error) {
+            console.error('Error marking all as read:', error);
+        }
+    };
+
+    const getNotificationColor = (type: NotificationType): string => {
+        const colors: Record<NotificationType, string> = {
+            leave: '#10b981',
+            attendance: '#3b82f6',
+            system: '#6b7280',
+            approval: '#f59e0b',
+            alert: '#ef4444',
+        };
+        return colors[type] || '#6366f1';
+    };
+
     return (
         <header className="header">
             <div className="header-left">
@@ -77,9 +118,10 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
                     <FiMenu />
                 </button>
 
-                <div className="search-box">
-                    <FiSearch className="search-icon" />
-                    <input type="text" placeholder="Search requirements, documents..." />
+                {/* ✅ Logo & App Name */}
+                <div className="logo-section">
+                    <div className="logo-icon-small">SRS</div>
+                    <span className="app-name">SRS System</span>
                 </div>
             </div>
 
@@ -88,35 +130,67 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
                     {theme === 'light' ? <FiMoon /> : <FiSun />}
                 </button>
 
+                {/* Notifications */}
                 <div className="dropdown-wrapper" ref={notifRef}>
-                    <button className="icon-btn" onClick={() => setShowNotifications(!showNotifications)}>
+                    <button
+                        className="icon-btn notification-bell"
+                        onClick={() => setShowNotifications(!showNotifications)}
+                        title="Notifications"
+                    >
                         <FiBell />
-                        {unreadCount > 0 && <span className="notif-dot">{unreadCount}</span>}
+                        {unreadCount > 0 && (
+                            <span className="notif-dot">{unreadCount > 9 ? '9+' : unreadCount}</span>
+                        )}
                     </button>
 
                     {showNotifications && (
                         <div className="dropdown-panel notif-panel">
                             <div className="dropdown-header">
                                 <h4>Notifications</h4>
-                                <span className="mark-read">Mark all read</span>
+                                {unreadCount > 0 && (
+                                    <span className="mark-read" onClick={handleMarkAllRead}>
+                                        <FiCheck /> Mark all read
+                                    </span>
+                                )}
                             </div>
+
                             <div className="notif-list">
-                                {notifications.map(n => (
-                                    <div key={n.id} className={`notif-item ${!n.isRead ? 'unread' : ''}`}>
-                                        <span className={`notif-icon-dot type-${n.type}`} />
-                                        <div className="notif-content">
-                                            <p className="notif-title">{n.title}</p>
-                                            <p className="notif-message">{n.message}</p>
-                                            <span className="notif-time">{n.time}</span>
+                                {loading ? (
+                                    <div className="notif-loading">Loading...</div>
+                                ) : notifications.length > 0 ? (
+                                    notifications.map(n => (
+                                        <div
+                                            key={n.id}
+                                            className={`notif-item ${!n.isRead ? 'unread' : ''}`}
+                                            onClick={() => n.actionUrl && navigate(n.actionUrl)}
+                                        >
+                                            <span
+                                                className="notif-icon-dot"
+                                                style={{ backgroundColor: getNotificationColor(n.type) }}
+                                            />
+                                            <div className="notif-content">
+                                                <p className="notif-title">{n.title}</p>
+                                                <p className="notif-message">{n.message}</p>
+                                                <span className="notif-time">{n.createdAt}</span>
+                                            </div>
                                         </div>
+                                    ))
+                                ) : (
+                                    <div className="notif-empty">
+                                        <span className="empty-icon">📭</span>
+                                        <p>No new notifications</p>
                                     </div>
-                                ))}
+                                )}
                             </div>
-                            <div className="dropdown-footer">View all notifications</div>
+
+                            <div className="dropdown-footer" onClick={goToNotifications}>
+                                View all notifications
+                            </div>
                         </div>
                     )}
                 </div>
 
+                {/* Profile */}
                 <div className="dropdown-wrapper" ref={profileRef}>
                     <div className="profile-trigger" onClick={() => setShowProfile(!showProfile)}>
                         <div className="avatar">{user.avatar}</div>
@@ -137,8 +211,12 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
                                 </div>
                             </div>
                             <div className="profile-menu">
-                                <div className="profile-menu-item" onClick={goToProfile}><FiUser /> My Profile</div>
-                                <div className="profile-menu-item" onClick={goToSettings}><FiSettings /> Account Settings</div>
+                                <div className="profile-menu-item" onClick={goToProfile}>
+                                    <FiUser /> My Profile
+                                </div>
+                                <div className="profile-menu-item" onClick={goToSettings}>
+                                    <FiSettings /> Settings
+                                </div>
                                 <div className="profile-menu-item logout" onClick={handleLogout}>
                                     <FiLogOut /> Logout
                                 </div>

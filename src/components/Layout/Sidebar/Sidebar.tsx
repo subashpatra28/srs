@@ -1,12 +1,11 @@
 // src/components/Layout/Sidebar/Sidebar.tsx
 
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useMemo } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
-    FiHome, FiGrid, FiUsers, FiFileText, FiSettings,
-    FiBarChart2, FiMessageSquare, FiChevronDown, FiChevronsLeft,
-    FiChevronsRight, FiLogOut, FiHelpCircle,
-    FiLock, FiUserCheck, FiCalendar, FiCheckCircle, FiMonitor
+    FiHome, FiUser, FiCalendar,
+    FiBarChart2, FiSettings, FiBell, FiLogOut, FiHelpCircle,
+    FiChevronDown, FiChevronsLeft, FiChevronsRight, FiUsers, FiMonitor
 } from 'react-icons/fi';
 import { type MenuItem } from '../../../types';
 import { useAuth } from '../../../context/useAuth';
@@ -22,65 +21,123 @@ interface SidebarProps {
 
 const menuItems: MenuItem[] = [
     { id: 'dashboard', label: 'Dashboard', icon: <FiHome />, path: '/dashboard' },
+    { id: 'my-profile', label: 'My Profile', icon: <FiUser />, path: '/profile' },
     {
-        id: 'projects', label: 'Projects', icon: <FiGrid />, badge: 5,
+        id: 'attendance',
+        label: 'Attendance',
+        icon: <FiCalendar />,
         children: [
-            { id: 'all-projects', label: 'All Projects', icon: null, path: '/projects' },
-            { id: 'new-project', label: 'New Project', icon: null, path: '/projects/new' },
+            { id: 'my-attendance', label: 'My Attendance', icon: null, path: '/attendance' },
+            { id: 'team-attendance', label: 'Team Attendance', icon: null, path: '/attendance/team', roles: ['admin', 'manager'] },
+            { id: 'attendance-reports', label: 'Attendance Reports', icon: null, path: '/attendance/reports', roles: ['admin', 'manager'] },
         ],
     },
-
-    // Attendance Menu Items
-    { id: 'my-attendance', label: 'My Attendance', icon: <FiCalendar />, path: '/attendance' },
     {
-        id: 'team-attendance',
-        label: 'Team Attendance',
-        icon: <FiUserCheck />,
+        id: 'leave-management',
+        label: 'Leave Management',
+        icon: <BsFillCalendarCheckFill />,
         children: [
-            { id: 'team-list', label: 'Team List', icon: null, path: '/attendance/team' },
-            { id: 'attendance-reports', label: 'Reports', icon: null, path: '/attendance/reports' },
+            { id: 'my-leaves', label: 'My Leaves', icon: null, path: '/leaves' },
+            { id: 'leave-approvals', label: 'Leave Approvals', icon: null, path: '/leaves/approvals', roles: ['admin', 'manager'] },
+            { id: 'leave-history', label: 'Leave History', icon: null, path: '/leaves/history', roles: ['admin', 'manager'] },
         ],
     },
-
-    // Leave Management Menu Items
-    { id: 'my-leaves', label: 'My Leaves', icon: <BsFillCalendarCheckFill />, path: '/leaves' },
-    { id: 'leave-approvals', label: 'Leave Approvals', icon: <FiCheckCircle />, path: '/leaves/approvals' },
-
-    // ✅ FIX: User Management (Admin Only) - Unique ID
-    { id: 'user-management', label: 'Users', icon: <FiUsers />, path: '/users' },
-
-    // ✅ FIX: Device Management (Admin Only) - Unique ID
-    { id: 'device-management', label: 'Devices', icon: <FiMonitor />, path: '/devices' },
-
-    // ✅ FIX: Reports & Analytics - Changed from 'reports' to 'reports-analytics'
+    {
+        id: 'user-management',
+        label: 'User Management',
+        icon: <FiUsers />,
+        path: '/users',
+        roles: ['admin'],
+        children: [
+            { id: 'all-users', label: 'All Users', icon: null, path: '/users', roles: ['admin'] },
+            { id: 'add-user', label: 'Add User', icon: null, path: '/users/add', roles: ['admin'] },
+        ],
+    },
+    {
+        id: 'device-management',
+        label: 'Device Management',
+        icon: <FiMonitor />,
+        path: '/devices',
+        roles: ['admin'],
+        children: [
+            { id: 'all-devices', label: 'All Devices', icon: null, path: '/devices', roles: ['admin'] },
+            { id: 'register-device', label: 'Register Device', icon: null, path: '/devices/register', roles: ['admin'] },
+        ],
+    },
     {
         id: 'reports-analytics',
-        label: 'Reports',
+        label: 'Reports & Analytics',
         icon: <FiBarChart2 />,
+        roles: ['admin', 'manager'],
         children: [
-            { id: 'reports-dashboard', label: 'Reports Dashboard', icon: null, path: '/reports' },
-            { id: 'department-analytics', label: 'Departments', icon: null, path: '/reports/departments' },
+            { id: 'reports-dashboard', label: 'Reports Dashboard', icon: null, path: '/reports', roles: ['admin', 'manager'] },
+            { id: 'department-analytics', label: 'Department Analytics', icon: null, path: '/reports/departments', roles: ['admin'] },
         ],
     },
-
-    // Other Menu Items
-    { id: 'documents', label: 'Documents', icon: <FiFileText />, path: '/documents' },
-    { id: 'messages', label: 'Messages', icon: <FiMessageSquare />, badge: 12, path: '/messages' },
+    { id: 'notifications', label: 'Notifications', icon: <FiBell />, path: '/notifications' },
     {
         id: 'settings',
         label: 'Settings',
         icon: <FiSettings />,
         children: [
-            { id: 'change-password', label: 'Change Password', icon: <FiLock />, path: '/settings/change-password' }
-        ]
+            { id: 'change-password', label: 'Change Password', icon: null, path: '/settings/change-password' },
+            { id: 'system-settings', label: 'System Settings', icon: null, path: '/settings/system', roles: ['admin'] },
+            { id: 'audit-logs', label: 'Audit Logs', icon: null, path: '/settings/audit-logs', roles: ['admin'] },
+        ],
     },
 ];
 
 const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: SidebarProps) => {
-    const [activeItem, setActiveItem] = useState('dashboard');
+    // ✅ Only keep state that actually needs to be state (user-controlled)
     const [expandedMenu, setExpandedMenu] = useState<string | null>(null);
+
     const { logout, user } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
+
+    // ✅ Compute filtered menu items (pure computation)
+    const filteredMenuItems = useMemo(() => {
+        const filterMenuItems = (items: MenuItem[]): MenuItem[] => {
+            return items.filter((item) => {
+                if (item.roles && !item.roles.includes(user?.role || '')) {
+                    return false;
+                }
+                if (item.children) {
+                    item.children = filterMenuItems(item.children);
+                    if (item.children.length === 0) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+        };
+        return filterMenuItems(menuItems);
+    }, [user?.role]);
+
+    // ✅ Compute active item from URL (pure computation, NO state needed)
+    const activeItem = useMemo(() => {
+        const currentPath = location.pathname;
+        const active = filteredMenuItems.find(item => {
+            if (item.path === currentPath) return true;
+            if (item.children) {
+                return item.children.some(child => child.path === currentPath);
+            }
+            return false;
+        });
+        return active ? active.id : 'dashboard';
+    }, [location.pathname, filteredMenuItems]);
+
+    // ✅ Compute which menu should be expanded from URL (pure computation)
+    const autoExpandedMenu = useMemo(() => {
+        const currentPath = location.pathname;
+        const parent = filteredMenuItems.find(item =>
+            item.children?.some(child => child.path === currentPath)
+        );
+        return parent ? parent.id : null;
+    }, [location.pathname, filteredMenuItems]);
+
+    // ✅ Use auto-expanded menu OR user-controlled expanded menu
+    const effectiveExpandedMenu = autoExpandedMenu || expandedMenu;
 
     const handleNavigation = (path?: string) => {
         if (path) {
@@ -92,10 +149,10 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
     const handleParentClick = (item: MenuItem) => {
         if (item.children) {
             if (!isCollapsed) {
+                // User can still toggle menus manually
                 setExpandedMenu(expandedMenu === item.id ? null : item.id);
             }
         } else if (item.path) {
-            setActiveItem(item.id);
             handleNavigation(item.path);
         }
     };
@@ -105,50 +162,22 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
         navigate('/login', { replace: true });
     };
 
-    // Filter menu items based on user role
-    const filteredMenuItems = menuItems.filter((item) => {
-        // User Management - Admin only
-        if (item.id === 'user-management' && user?.role !== 'admin') {
-            return false;
-        }
-        // Leave Approvals - Admin & Manager only
-        if (item.id === 'leave-approvals' && !['admin', 'manager'].includes(user?.role || '')) {
-            return false;
-        }
-        // Device Management - Admin only
-        if (item.id === 'device-management' && user?.role !== 'admin') {
-            return false;
-        }
-        // Reports & Analytics - Admin & Manager only
-        if (item.id === 'reports-analytics' && !['admin', 'manager'].includes(user?.role || '')) {
-            return false;
-        }
-        // Team Attendance - Admin & Manager only
-        if (item.id === 'team-attendance' && !['admin', 'manager'].includes(user?.role || '')) {
-            return false;
-        }
-        return true;
-    });
-
     return (
         <>
             {isMobileOpen && <div className="sidebar-overlay" onClick={closeMobile} />}
 
             <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''} ${isMobileOpen ? 'mobile-open' : ''}`}>
-                {/* Logo */}
                 <div className="sidebar-header">
                     <div className="sidebar-logo">
-                        <div className="logo-icon">SR</div>
-                        {!isCollapsed && <span className="logo-text">SRS Portal</span>}
+                        <div className="logo-icon">SRS</div>
+                        {!isCollapsed && <span className="logo-text">SRS System</span>}
                     </div>
                 </div>
 
-                {/* Floating collapse toggle */}
                 <button className="collapse-toggle-btn" onClick={toggleCollapse}>
                     {isCollapsed ? <FiChevronsRight /> : <FiChevronsLeft />}
                 </button>
 
-                {/* Menu */}
                 <nav className="sidebar-menu">
                     {filteredMenuItems.map((item) => (
                         <div
@@ -167,7 +196,7 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
                                         {item.badge && <span className="menu-badge">{item.badge}</span>}
                                         {item.children && (
                                             <FiChevronDown
-                                                className={`menu-arrow ${expandedMenu === item.id ? 'rotated' : ''}`}
+                                                className={`menu-arrow ${effectiveExpandedMenu === item.id ? 'rotated' : ''}`}
                                             />
                                         )}
                                     </>
@@ -178,7 +207,7 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
                             {item.children && (
                                 <div
                                     className={`submenu 
-                                    ${!isCollapsed && expandedMenu === item.id ? 'open' : ''} 
+                                    ${!isCollapsed && effectiveExpandedMenu === item.id ? 'open' : ''} 
                                     ${isCollapsed ? 'flyout-menu' : ''}`}
                                 >
                                     {isCollapsed && <div className="flyout-header">{item.label}</div>}
@@ -187,7 +216,6 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
                                             key={child.id}
                                             className={`submenu-item ${activeItem === child.id ? 'active' : ''}`}
                                             onClick={() => {
-                                                setActiveItem(child.id);
                                                 handleNavigation(child.path);
                                                 closeMobile();
                                             }}
@@ -202,7 +230,6 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
                     ))}
                 </nav>
 
-                {/* Footer of Sidebar */}
                 <div className="sidebar-footer">
                     <div className="sidebar-footer-item" data-tooltip="Help Center">
                         <FiHelpCircle />

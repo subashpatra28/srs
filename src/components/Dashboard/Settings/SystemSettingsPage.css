@@ -1,0 +1,206 @@
+/* src/components/Dashboard/Settings/SystemSettingsPage.css */
+
+.system-settings-container {
+    padding: 24px;
+    background-color: var(--bg-primary);
+    min-height: 100vh;
+    transition: var(--transition);
+}
+
+.system-settings-container .page-header {
+    margin-bottom: 24px;
+}
+
+.system-settings-container .page-header h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.system-settings-container .message {
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    margin-bottom: 20px;
+    font-weight: 500;
+}
+
+.system-settings-container .message.success {
+    background: var(--success-bg);
+    color: var(--success-color);
+    border: 1px solid var(--success-color);
+}
+
+.system-settings-container .message.error {
+    background: var(--danger-bg);
+    color: var(--danger-color);
+    border: 1px solid var(--danger-color);
+}
+
+.system-settings-container .settings-form {
+    max-width: 900px;
+}
+
+.system-settings-container .settings-section {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    margin-bottom: 24px;
+    overflow: hidden;
+}
+
+.system-settings-container .section-header {
+    padding: 16px 24px;
+    background: var(--hover-bg);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.system-settings-container .section-header h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.system-settings-container .section-body {
+    padding: 24px;
+}
+
+.system-settings-container .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+}
+
+.system-settings-container .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.system-settings-container .form-group label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.system-settings-container .form-group input,
+.system-settings-container .form-group select {
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    transition: var(--transition);
+}
+
+.system-settings-container .form-group input:focus,
+.system-settings-container .form-group select:focus {
+    outline: none;
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.system-settings-container .form-group small {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.system-settings-container .checkbox-group {
+    margin-bottom: 16px;
+}
+
+.system-settings-container .checkbox-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    cursor: pointer;
+}
+
+.system-settings-container .checkbox-label input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    cursor: pointer;
+}
+
+.system-settings-container .checkbox-content {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.system-settings-container .checkbox-content span {
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.system-settings-container .checkbox-content small {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.system-settings-container .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 20px;
+}
+
+.system-settings-container .form-actions .btn-primary {
+    padding: 12px 32px;
+    border-radius: var(--radius-sm);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+    border: none;
+    background: var(--accent-color);
+    color: white;
+}
+
+.system-settings-container .form-actions .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    transform: translateY(-1px);
+}
+
+.system-settings-container .form-actions .btn-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.loading-state,
+.error-state {
+    text-align: center;
+    padding: 80px 20px;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.error-state {
+    color: var(--danger-color);
+}
+
+@media (max-width: 768px) {
+    .system-settings-container {
+        padding: 16px;
+    }
+
+    .system-settings-container .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .system-settings-container .form-actions {
+        justify-content: center;
+    }
+
+    .system-settings-container .form-actions .btn-primary {
+        width: 100%;
+    }
+}

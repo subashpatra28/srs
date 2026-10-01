@@ -29,6 +29,12 @@ import { RegisterDevicePage } from './components/Dashboard/Devices/RegisterDevic
 import { DeviceDetailsPage } from './components/Dashboard/Devices/DeviceDetailsPage';
 import { ReportsDashboardPage } from './components/Dashboard/Reports/ReportsDashboardPage';
 import { DepartmentAnalyticsPage } from './components/Dashboard/Reports/DepartmentAnalyticsPage';
+import { SystemSettingsPage } from './components/Dashboard/Settings/SystemSettingsPage';
+import { AuditLogsPage } from './components/Dashboard/Settings/AuditLogsPage';
+import { NotFoundPage } from './components/Error/NotFoundPage';
+import { ServerErrorPage } from './components/Error/ServerErrorPage';
+import { UnauthorizedPage } from './components/Error/UnauthorizedPage';
+import { NotificationsPage } from './components/Dashboard/Notifications/NotificationsPage';
 
 const App: React.FC = () => {
   return (
@@ -189,9 +195,38 @@ const App: React.FC = () => {
               </DashboardLayout>
             </ProtectedRoute>
           } />
+          <Route path="/settings/system" element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <DashboardLayout>
+                <SystemSettingsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/settings/audit-logs" element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <DashboardLayout>
+                <AuditLogsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+          // Notifications Route
+          <Route path="/notifications" element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <NotificationsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+// Error Routes (Outside DashboardLayout)
+          <Route path="/unauthorized" element={<UnauthorizedPage />} />
+          <Route path="/error" element={<ServerErrorPage />} />
           {/* Default redirect */}
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
+          // 404 Route - Must be last
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

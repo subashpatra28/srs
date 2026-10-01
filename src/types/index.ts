@@ -9,6 +9,7 @@ export interface MenuItem {
     path?: string;
     badge?: number;
     children?: MenuItem[];
+    roles?: string[];
 }
 
 export interface UserProfile {

@@ -1,6 +1,6 @@
 // src/types/leaves.types.ts
 
-export type LeaveType = 'Sick' | 'Casual' | 'Annual' | 'Unpaid';
+export type LeaveType = 'sick' | 'casual' | 'annual' | 'unpaid';
 export type LeaveStatus = 'Pending' | 'Approved' | 'Rejected';
 
 export interface LeaveBalance {

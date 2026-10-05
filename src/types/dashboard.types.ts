@@ -1,8 +1,7 @@
 // src/types/dashboard.types.ts
 
-export type AttendanceStatus = "present" | "absent" | "half-day" | "on-leave" | "holiday" | "weekend";
-
-export type LeaveType = "casual" | "sick" | "earned" | "unpaid";
+export type AttendanceStatus = "present" | "absent" | "late" | "half-day" | "on-leave" | "holiday" | "weekend";
+export type LeaveType = "sick" | "casual" | "annual" | "unpaid";
 
 export type LeaveApplicationStatus = "pending" | "approved" | "rejected";
 

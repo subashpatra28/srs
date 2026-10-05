@@ -1,10 +1,11 @@
 // src/types/auth.types.ts
 
 export interface User {
-    id: number;
+    id: string; 
+    employeeId: string;
     email: string;
     name: string;
-    role: "admin" | "user";
+    role: "Admin" | "Manager" | "Employee";
 }
 
 export interface LoginCredentials {

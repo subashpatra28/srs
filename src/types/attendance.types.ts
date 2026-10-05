@@ -1,4 +1,4 @@
-export type AttendanceStatus = 'present' | 'absent' | 'late' | 'half-day' | 'on-leave' | 'weekend';
+export type AttendanceStatus = 'present' | 'absent' | 'late' | 'half-day' | 'on-leave' | 'holiday' | 'weekend';
 
 export interface AttendanceRecord {
     id: string;

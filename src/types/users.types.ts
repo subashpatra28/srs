@@ -7,6 +7,7 @@ export interface User {
     id: string;
     employeeId: string;
     email: string;
+    name: string;
     firstName: string;
     lastName: string;
     department: string;

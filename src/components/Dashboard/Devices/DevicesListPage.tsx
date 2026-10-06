@@ -8,6 +8,7 @@ import './DevicesListPage.css';
 export const DevicesListPage: React.FC = () => {
     const [devices, setDevices] = useState<Device[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [filters, setFilters] = useState<DeviceFilters>({
         type: 'All',
         status: 'All',
@@ -20,15 +21,19 @@ export const DevicesListPage: React.FC = () => {
     useEffect(() => {
         const loadData = async () => {
             setLoading(true);
+            setError(null);
             try {
+                // ✅ Use correct method names
                 const [devicesData, locationsData] = await Promise.all([
                     deviceService.getDevices(),
                     deviceService.getLocations(),
                 ]);
                 setDevices(devicesData);
                 setLocations(locationsData);
-            } catch (error) {
-                console.error('Error loading devices:', error);
+            } catch (err) {
+                const errorMessage = err instanceof Error ? err.message : 'Failed to load devices';
+                console.error('Error loading devices:', err);
+                setError(errorMessage);
             } finally {
                 setLoading(false);
             }
@@ -54,37 +59,86 @@ export const DevicesListPage: React.FC = () => {
 
     const handleStatusToggle = async (deviceId: string, currentStatus: DeviceStatus) => {
         const newStatus: DeviceStatus = currentStatus === 'Active' ? 'Inactive' : 'Active';
-        if (window.confirm(`Are you sure you want to ${newStatus.toLowerCase()} this device?`)) {
-            try {
-                await deviceService.toggleStatus(deviceId, newStatus);
+
+        if (!window.confirm(`Are you sure you want to change this device to ${newStatus.toLowerCase()}?`)) {
+            return;
+        }
+
+        try {
+            // ✅ Use correct method name
+            const response = await deviceService.toggleStatus(deviceId, newStatus);
+
+            if (response.success) {
                 setDevices(devices.map((d) => (d.id === deviceId ? { ...d, status: newStatus } : d)));
-            } catch (error) {
-                console.error('Error toggling status:', error);
+            } else {
+                setError(response.message || 'Failed to update device status');
             }
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : 'Failed to update device status';
+            console.error('Error toggling status:', err);
+            setError(errorMessage);
         }
     };
 
     const handleRegenerateKey = async (deviceId: string) => {
-        if (window.confirm('Regenerating API key will invalidate the current key. Continue?')) {
-            try {
-                const response = await deviceService.regenerateApiKey(deviceId);
-                if (response.success && response.apiKey) {
-                    alert(`New API Key: ${response.apiKey}\n\nPlease save this key securely!`);
+        if (!window.confirm('Regenerating API key will invalidate the current key. Continue?')) {
+            return;
+        }
+
+        try {
+            // ✅ Use correct method name (regenerateApiKey or regenerateKey)
+            const response = await deviceService.regenerateApiKey(deviceId);
+
+            if (response.success && response.apiKey) {
+                alert(`New API Key: ${response.apiKey}\n\nPlease save this key securely!`);
+                // Refresh device data to reflect changes
+                const updatedDevice = await deviceService.getDeviceById(deviceId);
+                if (updatedDevice) {
+                    setDevices(devices.map((d) => (d.id === deviceId ? updatedDevice : d)));
                 }
-            } catch (error) {
-                console.error('Error regenerating key:', error);
+            } else {
+                setError(response.message || 'Failed to regenerate API key');
             }
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : 'Failed to regenerate API key';
+            console.error('Error regenerating key:', err);
+            setError(errorMessage);
+        }
+    };
+
+    const handleDeleteDevice = async (deviceId: string, deviceName: string) => {
+        if (!window.confirm(`Are you sure you want to delete "${deviceName}"? This action cannot be undone.`)) {
+            return;
+        }
+
+        try {
+            await deviceService.delete(deviceId);
+            setDevices(devices.filter((d) => d.id !== deviceId));
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : 'Failed to delete device';
+            console.error('Error deleting device:', err);
+            setError(errorMessage);
         }
     };
 
     return (
         <div className="devices-list-container">
             <div className="page-header">
-                <h2>Device Management</h2>
+                <div>
+                    <h2>Device Management</h2>
+                    <p className="page-subtitle">Manage and monitor all attendance devices</p>
+                </div>
                 <button className="btn-primary" onClick={() => navigate('/devices/register')}>
                     + Register New Device
                 </button>
             </div>
+
+            {error && (
+                <div className="error-alert">
+                    <p>{error}</p>
+                    <button onClick={() => setError(null)}>✕</button>
+                </div>
+            )}
 
             <div className="filters-section">
                 <div className="search-bar">
@@ -152,7 +206,7 @@ export const DevicesListPage: React.FC = () => {
                             {filteredDevices.length > 0 ? (
                                 filteredDevices.map((device) => (
                                     <tr key={device.id}>
-                                        <td>{device.deviceId}</td>
+                                        <td className="device-id">{device.deviceId}</td>
                                         <td className="device-name">{device.deviceName}</td>
                                         <td>
                                             <span className={`type-badge type-${device.type.toLowerCase().replace(' ', '-')}`}>
@@ -169,12 +223,13 @@ export const DevicesListPage: React.FC = () => {
                                                         checked={device.status === 'Active'}
                                                         onChange={() => handleStatusToggle(device.id, device.status)}
                                                         disabled={device.status === 'Offline'}
+                                                        title={device.status === 'Offline' ? 'Cannot toggle offline devices' : 'Toggle device status'}
                                                     />
                                                     <span className="toggle-slider"></span>
                                                 </label>
                                             </div>
                                         </td>
-                                        <td>{device.lastSync}</td>
+                                        <td className="last-sync">{device.lastSync}</td>
                                         <td>
                                             <div className="action-buttons">
                                                 <button
@@ -182,12 +237,12 @@ export const DevicesListPage: React.FC = () => {
                                                     onClick={() => navigate(`/devices/${device.id}`)}
                                                     title="View Details"
                                                 >
-                                                    👁
+                                                    👁️
                                                 </button>
                                                 <button
                                                     className="btn-icon btn-edit"
                                                     onClick={() => navigate(`/devices/register?edit=${device.id}`)}
-                                                    title="Edit"
+                                                    title="Edit Device"
                                                 >
                                                     ✏️
                                                 </button>
@@ -197,6 +252,13 @@ export const DevicesListPage: React.FC = () => {
                                                     title="Regenerate API Key"
                                                 >
                                                     🔑
+                                                </button>
+                                                <button
+                                                    className="btn-icon btn-delete"
+                                                    onClick={() => handleDeleteDevice(device.id, device.deviceName)}
+                                                    title="Delete Device"
+                                                >
+                                                    🗑️
                                                 </button>
                                             </div>
                                         </td>
@@ -216,3 +278,5 @@ export const DevicesListPage: React.FC = () => {
         </div>
     );
 };
+
+export default DevicesListPage;

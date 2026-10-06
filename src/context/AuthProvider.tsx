@@ -39,7 +39,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     ): Promise<{ success: boolean }> => {
         setError(null);
         try {
-            const { token, user: userData } = await authService.login(email, password);
+            const { token, user: userData } = await authService.login({ email, password });  // ✅ wrapped in object
 
             localStorage.setItem(TOKEN_KEY, token);
             localStorage.setItem(USER_KEY, JSON.stringify(userData));

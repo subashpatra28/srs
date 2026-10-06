@@ -4,6 +4,7 @@ import type { AttendanceRecord, AttendanceFilter as AttendanceFilterType } from 
 import AttendanceFilter from './components/AttendanceFilter';
 import AttendanceTable from './components/AttendanceTable';
 import './MyAttendancePage.css';
+import { exportToCsv } from '../../utils/exportCsv';
 
 const MyAttendancePage: React.FC = () => {
     const [loading, setLoading] = useState(true);
@@ -27,10 +28,11 @@ const MyAttendancePage: React.FC = () => {
         };
 
         loadData();
-    }, [filters]); // ✅ filters is now used
+    }, [filters]);
 
     const handleExport = () => {
-        attendanceService.exportData('csv', data);
+        exportToCsv(`my-attendance-${filters.fromDate}-to-${filters.toDate}.csv`, data as unknown as Record<string, unknown>[]);
+        // ✅ was attendanceService.exportData('csv', data) — method didn't exist
     };
 
     return (

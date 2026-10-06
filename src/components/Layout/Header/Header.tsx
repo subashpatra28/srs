@@ -35,12 +35,12 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
         const loadNotifications = async () => {
             setLoading(true);
             try {
-                const [notifData, count] = await Promise.all([
-                    notificationService.getNotifications({ status: 'Unread' }),
-                    notificationService.getUnreadCount(),
+                const [notifData, summary] = await Promise.all([
+                    notificationService.list({ status: 'Unread' }),
+                    notificationService.getSummary(),
                 ]);
-                setNotifications(notifData.notifications.slice(0, 5));
-                setUnreadCount(count);
+                setNotifications(notifData.slice(0, 5));
+                setUnreadCount(summary.unread);
             } catch (error) {
                 console.error('Error loading notifications:', error);
             } finally {
@@ -89,7 +89,7 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
 
     const handleMarkAllRead = async () => {
         try {
-            await notificationService.markAllAsRead();
+            await notificationService.markAllRead();
             setUnreadCount(0);
             setNotifications([]);
         } catch (error) {

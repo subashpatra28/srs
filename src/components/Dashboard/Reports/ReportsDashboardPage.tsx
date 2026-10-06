@@ -27,12 +27,16 @@ export const ReportsDashboardPage: React.FC = () => {
     const [startDate, setStartDate] = useState<string>('');
     const [endDate, setEndDate] = useState<string>('');
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [exporting, setExporting] = useState(false);
 
     useEffect(() => {
         const loadData = async () => {
             setLoading(true);
+            setError(null);
+
             try {
+                // ✅ Use correct method names
                 const [
                     attendance,
                     monthly,
@@ -50,6 +54,7 @@ export const ReportsDashboardPage: React.FC = () => {
                     reportsService.getLeaveChart(timeRange),
                     reportsService.getEmployeeReport(),
                 ]);
+
                 setAttendanceSummary(attendance);
                 setMonthlyOverview(monthly);
                 setLeaveReport(leave);
@@ -57,8 +62,10 @@ export const ReportsDashboardPage: React.FC = () => {
                 setAttendanceChart(attChart);
                 setLeaveChart(leaveChartData);
                 setEmployeeReport(empReport);
-            } catch (error) {
-                console.error('Error loading reports:', error);
+            } catch (err) {
+                const errorMessage = err instanceof Error ? err.message : 'Failed to load reports';
+                console.error('Error loading reports:', err);
+                setError(errorMessage);
             } finally {
                 setLoading(false);
             }
@@ -68,39 +75,64 @@ export const ReportsDashboardPage: React.FC = () => {
     }, [timeRange]);
 
     const handleExport = async () => {
+        if (!isCustomDateValid()) {
+            setError('Please select valid dates for custom range');
+            return;
+        }
+
         setExporting(true);
+        setError(null);
+
         try {
-            const filters: ReportFilters = {
-                type: selectedReportType,
+            // ✅ FIXED: Don't include 'type' in filters
+            const filters: Omit<ReportFilters, 'type'> = {
                 timeRange: timeRange,
-                ...(timeRange === 'custom' && {
-                    startDate: startDate || undefined,
-                    endDate: endDate || undefined,
-                }),
+                ...(timeRange === 'custom' && startDate && endDate
+                    ? {
+                        startDate,
+                        endDate,
+                    }
+                    : {}),
             };
-            await reportsService.exportReport(selectedReportType, filters);
-            alert('Report exported successfully!');
-        } catch (error) {
-            console.error('Error exporting:', error);
-            alert('Failed to export report');
+
+            const result = await reportsService.exportReport(selectedReportType, filters, 'pdf');
+
+            if (result.success) {
+                // File download handled in service
+            } else {
+                setError(result.message || 'Failed to export report');
+            }
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : 'Failed to export report';
+            console.error('Error exporting:', err);
+            setError(errorMessage);
         } finally {
             setExporting(false);
         }
     };
 
-    const isCustomDateValid = () => {
+    const isCustomDateValid = (): boolean => {
         if (timeRange !== 'custom') return true;
-        return startDate && endDate && new Date(startDate) <= new Date(endDate);
+        if (!startDate || !endDate) return false;
+        return new Date(startDate) <= new Date(endDate);
     };
 
     if (loading) {
-        return <div className="loading-state">Loading reports...</div>;
+        return (
+            <div className="reports-dashboard-container">
+                <div className="loading-state">Loading reports...</div>
+            </div>
+        );
     }
 
     return (
         <div className="reports-dashboard-container">
             <div className="page-header">
-                <h2>Reports & Analytics</h2>
+                <div>
+                    <h2>Reports & Analytics</h2>
+                    <p className="page-subtitle">View comprehensive attendance and leave analytics</p>
+                </div>
+
                 <div className="header-actions">
                     <div className="time-range-container">
                         <select
@@ -113,6 +145,7 @@ export const ReportsDashboardPage: React.FC = () => {
                                 }
                             }}
                             className="time-range-selector"
+                            title="Select time range for reports"
                         >
                             <option value="today">Today</option>
                             <option value="week">This Week</option>
@@ -124,7 +157,9 @@ export const ReportsDashboardPage: React.FC = () => {
 
                         {timeRange === 'custom' && (
                             <div className="custom-date-range">
+                                <label htmlFor="start-date">From:</label>
                                 <input
+                                    id="start-date"
                                     type="date"
                                     value={startDate}
                                     onChange={(e) => setStartDate(e.target.value)}
@@ -132,7 +167,9 @@ export const ReportsDashboardPage: React.FC = () => {
                                     max={endDate || new Date().toISOString().split('T')[0]}
                                 />
                                 <span className="date-separator">to</span>
+                                <label htmlFor="end-date">To:</label>
                                 <input
+                                    id="end-date"
                                     type="date"
                                     value={endDate}
                                     onChange={(e) => setEndDate(e.target.value)}
@@ -142,7 +179,7 @@ export const ReportsDashboardPage: React.FC = () => {
                                 />
                                 {!isCustomDateValid() && (startDate || endDate) && (
                                     <span className="date-error">
-                                        End date must be after start date
+                                        ⚠️ End date must be after start date
                                     </span>
                                 )}
                             </div>
@@ -153,11 +190,19 @@ export const ReportsDashboardPage: React.FC = () => {
                         className="btn-primary"
                         onClick={handleExport}
                         disabled={exporting || (timeRange === 'custom' && !isCustomDateValid())}
+                        title="Export report as PDF"
                     >
-                        {exporting ? 'Exporting...' : 'Export All'}
+                        {exporting ? 'Exporting...' : '⬇️ Export'}
                     </button>
                 </div>
             </div>
+
+            {error && (
+                <div className="error-alert">
+                    <p>{error}</p>
+                    <button onClick={() => setError(null)}>✕</button>
+                </div>
+            )}
 
             {/* Quick Report Cards */}
             <div className="quick-stats-grid">
@@ -165,7 +210,9 @@ export const ReportsDashboardPage: React.FC = () => {
                     <div className="stat-icon attendance">📊</div>
                     <div className="stat-content">
                         <h3>Today's Attendance</h3>
-                        <div className="stat-value">{attendanceSummary?.attendanceRate}%</div>
+                        <div className="stat-value">
+                            {attendanceSummary?.attendanceRate ?? 0}%
+                        </div>
                         <div className="stat-detail">
                             {attendanceSummary?.presentToday} / {attendanceSummary?.totalEmployees} Present
                         </div>
@@ -176,7 +223,9 @@ export const ReportsDashboardPage: React.FC = () => {
                     <div className="stat-icon month">📅</div>
                     <div className="stat-content">
                         <h3>This Month</h3>
-                        <div className="stat-value">{monthlyOverview?.averageAttendance}%</div>
+                        <div className="stat-value">
+                            {monthlyOverview?.averageAttendance ?? 0}%
+                        </div>
                         <div className="stat-detail">Avg. Attendance Rate</div>
                     </div>
                 </div>
@@ -185,7 +234,7 @@ export const ReportsDashboardPage: React.FC = () => {
                     <div className="stat-icon leave">🏖️</div>
                     <div className="stat-content">
                         <h3>Pending Leaves</h3>
-                        <div className="stat-value">{leaveReport?.pendingRequests}</div>
+                        <div className="stat-value">{leaveReport?.pendingRequests ?? 0}</div>
                         <div className="stat-detail">Awaiting Approval</div>
                     </div>
                 </div>
@@ -205,30 +254,34 @@ export const ReportsDashboardPage: React.FC = () => {
                 <button
                     className={selectedReportType === 'attendance' ? 'active' : ''}
                     onClick={() => setSelectedReportType('attendance')}
+                    title="View attendance reports"
                 >
                     Attendance Reports
                 </button>
                 <button
                     className={selectedReportType === 'leave' ? 'active' : ''}
                     onClick={() => setSelectedReportType('leave')}
+                    title="View leave reports"
                 >
                     Leave Reports
                 </button>
                 <button
                     className={selectedReportType === 'employee' ? 'active' : ''}
                     onClick={() => setSelectedReportType('employee')}
+                    title="View employee reports"
                 >
                     Employee Reports
                 </button>
                 <button
                     className={selectedReportType === 'department' ? 'active' : ''}
                     onClick={() => setSelectedReportType('department')}
+                    title="View department analytics"
                 >
                     Department Analytics
                 </button>
             </div>
 
-            {/* ✅ FIX: Conditional Content Based on selectedReportType */}
+            {/* ✅ Conditional Content Based on selectedReportType */}
 
             {/* Attendance Report Content */}
             {selectedReportType === 'attendance' && (
@@ -239,22 +292,28 @@ export const ReportsDashboardPage: React.FC = () => {
                                 <h3>Attendance Overview</h3>
                             </div>
                             <div className="chart-body">
-                                <div className="bar-chart">
-                                    {attendanceChart.map((data, index) => (
-                                        <div key={index} className="bar-item">
-                                            <div
-                                                className="bar"
-                                                style={{
-                                                    height: `${(data.value / 150) * 100}%`,
-                                                    backgroundColor: data.color || 'var(--accent-color)',
-                                                }}
-                                            >
-                                                <span className="bar-value">{data.value}</span>
+                                {attendanceChart.length > 0 ? (
+                                    <div className="bar-chart">
+                                        {attendanceChart.map((data, index) => (
+                                            <div key={index} className="bar-item">
+                                                <div
+                                                    className="bar"
+                                                    style={{
+                                                        height: `${(data.value / 150) * 100}%`,
+                                                        backgroundColor:
+                                                            data.color || 'var(--accent-color)',
+                                                    }}
+                                                    title={`${data.label}: ${data.value}`}
+                                                >
+                                                    <span className="bar-value">{data.value}</span>
+                                                </div>
+                                                <span className="bar-label">{data.label}</span>
                                             </div>
-                                            <span className="bar-label">{data.label}</span>
-                                        </div>
-                                    ))}
-                                </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="no-data">No attendance data available</div>
+                                )}
                             </div>
                         </div>
 
@@ -263,24 +322,36 @@ export const ReportsDashboardPage: React.FC = () => {
                                 <h3>Attendance Summary</h3>
                             </div>
                             <div className="chart-body">
-                                <div className="summary-grid">
-                                    <div className="summary-item">
-                                        <div className="summary-value">{attendanceSummary?.presentToday}</div>
-                                        <div className="summary-label">Present</div>
+                                {attendanceSummary ? (
+                                    <div className="summary-grid">
+                                        <div className="summary-item">
+                                            <div className="summary-value">
+                                                {attendanceSummary.presentToday}
+                                            </div>
+                                            <div className="summary-label">Present</div>
+                                        </div>
+                                        <div className="summary-item">
+                                            <div className="summary-value">
+                                                {attendanceSummary.absentToday}
+                                            </div>
+                                            <div className="summary-label">Absent</div>
+                                        </div>
+                                        <div className="summary-item">
+                                            <div className="summary-value">
+                                                {attendanceSummary.lateToday}
+                                            </div>
+                                            <div className="summary-label">Late</div>
+                                        </div>
+                                        <div className="summary-item">
+                                            <div className="summary-value">
+                                                {attendanceSummary.onLeave}
+                                            </div>
+                                            <div className="summary-label">On Leave</div>
+                                        </div>
                                     </div>
-                                    <div className="summary-item">
-                                        <div className="summary-value">{attendanceSummary?.absentToday}</div>
-                                        <div className="summary-label">Absent</div>
-                                    </div>
-                                    <div className="summary-item">
-                                        <div className="summary-value">{attendanceSummary?.lateToday}</div>
-                                        <div className="summary-label">Late</div>
-                                    </div>
-                                    <div className="summary-item">
-                                        <div className="summary-value">{attendanceSummary?.onLeave}</div>
-                                        <div className="summary-label">On Leave</div>
-                                    </div>
-                                </div>
+                                ) : (
+                                    <div className="no-data">No summary data available</div>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -296,33 +367,40 @@ export const ReportsDashboardPage: React.FC = () => {
                                 <h3>Leave Distribution</h3>
                             </div>
                             <div className="chart-body">
-                                <div className="pie-chart">
-                                    {leaveChart.map((data, index) => (
-                                        <div key={index} className="pie-item">
-                                            <div
-                                                className="pie-segment"
-                                                style={{
-                                                    backgroundColor: data.color,
-                                                    flex: data.value,
-                                                }}
-                                            >
-                                                <span className="pie-label">{data.label}</span>
-                                                <span className="pie-value">{data.value}</span>
-                                            </div>
+                                {leaveChart.length > 0 ? (
+                                    <>
+                                        <div className="pie-chart">
+                                            {leaveChart.map((data, index) => (
+                                                <div key={index} className="pie-item">
+                                                    <div
+                                                        className="pie-segment"
+                                                        style={{
+                                                            backgroundColor: data.color,
+                                                            flex: data.value,
+                                                        }}
+                                                        title={`${data.label}: ${data.value}`}
+                                                    >
+                                                        <span className="pie-label">{data.label}</span>
+                                                        <span className="pie-value">{data.value}</span>
+                                                    </div>
+                                                </div>
+                                            ))}
                                         </div>
-                                    ))}
-                                </div>
-                                <div className="pie-legend">
-                                    {leaveChart.map((data, index) => (
-                                        <div key={index} className="legend-item">
-                                            <span
-                                                className="legend-color"
-                                                style={{ backgroundColor: data.color }}
-                                            ></span>
-                                            <span>{data.label}</span>
+                                        <div className="pie-legend">
+                                            {leaveChart.map((data, index) => (
+                                                <div key={index} className="legend-item">
+                                                    <span
+                                                        className="legend-color"
+                                                        style={{ backgroundColor: data.color }}
+                                                    ></span>
+                                                    <span>{data.label}</span>
+                                                </div>
+                                            ))}
                                         </div>
-                                    ))}
-                                </div>
+                                    </>
+                                ) : (
+                                    <div className="no-data">No leave data available</div>
+                                )}
                             </div>
                         </div>
 
@@ -331,24 +409,36 @@ export const ReportsDashboardPage: React.FC = () => {
                                 <h3>Leave Summary</h3>
                             </div>
                             <div className="chart-body">
-                                <div className="summary-grid">
-                                    <div className="summary-item">
-                                        <div className="summary-value">{leaveReport?.totalRequests}</div>
-                                        <div className="summary-label">Total Requests</div>
+                                {leaveReport ? (
+                                    <div className="summary-grid">
+                                        <div className="summary-item">
+                                            <div className="summary-value">
+                                                {leaveReport.totalRequests}
+                                            </div>
+                                            <div className="summary-label">Total Requests</div>
+                                        </div>
+                                        <div className="summary-item">
+                                            <div className="summary-value">
+                                                {leaveReport.pendingRequests}
+                                            </div>
+                                            <div className="summary-label">Pending</div>
+                                        </div>
+                                        <div className="summary-item">
+                                            <div className="summary-value">
+                                                {leaveReport.approvedRequests}
+                                            </div>
+                                            <div className="summary-label">Approved</div>
+                                        </div>
+                                        <div className="summary-item">
+                                            <div className="summary-value">
+                                                {leaveReport.rejectedRequests}
+                                            </div>
+                                            <div className="summary-label">Rejected</div>
+                                        </div>
                                     </div>
-                                    <div className="summary-item">
-                                        <div className="summary-value">{leaveReport?.pendingRequests}</div>
-                                        <div className="summary-label">Pending</div>
-                                    </div>
-                                    <div className="summary-item">
-                                        <div className="summary-value">{leaveReport?.approvedRequests}</div>
-                                        <div className="summary-label">Approved</div>
-                                    </div>
-                                    <div className="summary-item">
-                                        <div className="summary-value">{leaveReport?.rejectedRequests}</div>
-                                        <div className="summary-label">Rejected</div>
-                                    </div>
-                                </div>
+                                ) : (
+                                    <div className="no-data">No leave summary available</div>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -363,42 +453,50 @@ export const ReportsDashboardPage: React.FC = () => {
                             <h3>Employee Attendance Report</h3>
                         </div>
                         <div className="card-body">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Employee ID</th>
-                                        <th>Name</th>
-                                        <th>Department</th>
-                                        <th>Present Days</th>
-                                        <th>Absent Days</th>
-                                        <th>Late Days</th>
-                                        <th>Leave Days</th>
-                                        <th>Attendance Rate</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {employeeReport.map((emp) => (
-                                        <tr key={emp.employeeId}>
-                                            <td>{emp.employeeId}</td>
-                                            <td>{emp.employeeName}</td>
-                                            <td>{emp.department}</td>
-                                            <td>{emp.presentDays}</td>
-                                            <td>{emp.absentDays}</td>
-                                            <td>{emp.lateDays}</td>
-                                            <td>{emp.leaveDays}</td>
-                                            <td>
-                                                <div className="progress-bar">
-                                                    <div
-                                                        className="progress-fill"
-                                                        style={{ width: `${emp.attendanceRate}%` }}
-                                                    ></div>
-                                                    <span>{emp.attendanceRate}%</span>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                            {employeeReport.length > 0 ? (
+                                <div className="table-container">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Employee ID</th>
+                                                <th>Name</th>
+                                                <th>Department</th>
+                                                <th>Present Days</th>
+                                                <th>Absent Days</th>
+                                                <th>Late Days</th>
+                                                <th>Leave Days</th>
+                                                <th>Attendance Rate</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {employeeReport.map((emp) => (
+                                                <tr key={emp.employeeId}>
+                                                    <td>{emp.employeeId}</td>
+                                                    <td>{emp.employeeName}</td>
+                                                    <td>{emp.department}</td>
+                                                    <td>{emp.presentDays}</td>
+                                                    <td>{emp.absentDays}</td>
+                                                    <td>{emp.lateDays}</td>
+                                                    <td>{emp.leaveDays}</td>
+                                                    <td>
+                                                        <div className="progress-bar">
+                                                            <div
+                                                                className="progress-fill"
+                                                                style={{
+                                                                    width: `${emp.attendanceRate}%`,
+                                                                }}
+                                                            ></div>
+                                                            <span>{emp.attendanceRate}%</span>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : (
+                                <div className="no-data">No employee data available</div>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -412,46 +510,56 @@ export const ReportsDashboardPage: React.FC = () => {
                             <h3>Department-wise Statistics</h3>
                         </div>
                         <div className="card-body">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Department</th>
-                                        <th>Employees</th>
-                                        <th>Present Today</th>
-                                        <th>Attendance Rate</th>
-                                        <th>Leave Utilization</th>
-                                        <th>Avg. Work Hours</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {departmentStats.map((dept) => (
-                                        <tr key={dept.department}>
-                                            <td>{dept.department}</td>
-                                            <td>{dept.totalEmployees}</td>
-                                            <td>{dept.presentToday}</td>
-                                            <td>
-                                                <div className="progress-bar">
-                                                    <div
-                                                        className="progress-fill"
-                                                        style={{ width: `${dept.attendanceRate}%` }}
-                                                    ></div>
-                                                    <span>{dept.attendanceRate}%</span>
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <div className="progress-bar">
-                                                    <div
-                                                        className="progress-fill leave"
-                                                        style={{ width: `${dept.leaveUtilization}%` }}
-                                                    ></div>
-                                                    <span>{dept.leaveUtilization}%</span>
-                                                </div>
-                                            </td>
-                                            <td>{dept.averageWorkHours}h</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                            {departmentStats.length > 0 ? (
+                                <div className="table-container">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Department</th>
+                                                <th>Employees</th>
+                                                <th>Present Today</th>
+                                                <th>Attendance Rate</th>
+                                                <th>Leave Utilization</th>
+                                                <th>Avg. Work Hours</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {departmentStats.map((dept) => (
+                                                <tr key={dept.department}>
+                                                    <td>{dept.department}</td>
+                                                    <td>{dept.totalEmployees}</td>
+                                                    <td>{dept.presentToday}</td>
+                                                    <td>
+                                                        <div className="progress-bar">
+                                                            <div
+                                                                className="progress-fill"
+                                                                style={{
+                                                                    width: `${dept.attendanceRate}%`,
+                                                                }}
+                                                            ></div>
+                                                            <span>{dept.attendanceRate}%</span>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div className="progress-bar">
+                                                            <div
+                                                                className="progress-fill leave"
+                                                                style={{
+                                                                    width: `${dept.leaveUtilization}%`,
+                                                                }}
+                                                            ></div>
+                                                            <span>{dept.leaveUtilization}%</span>
+                                                        </div>
+                                                    </td>
+                                                    <td>{dept.averageWorkHours}h</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : (
+                                <div className="no-data">No department data available</div>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -459,3 +567,5 @@ export const ReportsDashboardPage: React.FC = () => {
         </div>
     );
 };
+
+export default ReportsDashboardPage;

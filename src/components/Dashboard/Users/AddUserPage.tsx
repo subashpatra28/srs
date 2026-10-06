@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UserFormData } from '../../../types/users.types';
 import './UserFormPage.css';
-import { userService } from '../../../services/userServices';
+import { userServices } from '../../../services/userServices';
+import axios from 'axios';
 
 export const AddUserPage: React.FC = () => {
     const navigate = useNavigate();
@@ -24,7 +25,7 @@ export const AddUserPage: React.FC = () => {
     useEffect(() => {
         const loadDepartments = async () => {
             try {
-                const depts = await userService.getDepartments();
+                const depts = await userServices.getDepartments();
                 setDepartments(depts);
             } catch (error) {
                 console.error('Error loading departments:', error);
@@ -64,15 +65,16 @@ export const AddUserPage: React.FC = () => {
 
         setLoading(true);
         try {
-            const response = await userService.addUser(formData);
-            if (response.success) {
-                navigate('/users');
-            } else {
-                setError(response.message || 'Failed to add user');
-            }
+            await userServices.create(formData);   // ✅ was addUser(formData)
+            navigate('/users');
         } catch (err) {
             console.error('Error adding user:', err);
-            setError('Failed to add user');
+            // ✅ surface backend's actual error message (e.g. "Email already exists")
+            if (axios.isAxiosError(err) && err.response?.data?.detail) {
+                setError(err.response.data.detail);
+            } else {
+                setError('Failed to add user');
+            }
         } finally {
             setLoading(false);
         }

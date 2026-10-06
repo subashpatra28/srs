@@ -9,21 +9,27 @@ export const SystemSettingsPage: React.FC = () => {
     const [timezones, setTimezones] = useState<TimezoneOption[]>([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
     const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
     useEffect(() => {
         const loadData = async () => {
             setLoading(true);
+            setError(null);
+
             try {
+                // ✅ Use correct method names
                 const [settingsData, timezoneData] = await Promise.all([
                     settingsService.getSettings(),
                     settingsService.getTimezones(),
                 ]);
                 setSettings(settingsData);
                 setTimezones(timezoneData);
-            } catch (error) {
-                console.error('Error loading settings:', error);
-                setMessage({ type: 'error', text: 'Failed to load settings' });
+            } catch (err) {
+                const errorMessage = err instanceof Error ? err.message : 'Failed to load settings';
+                console.error('Error loading settings:', err);
+                setError(errorMessage);
+                setMessage({ type: 'error', text: errorMessage });
             } finally {
                 setLoading(false);
             }
@@ -36,53 +42,150 @@ export const SystemSettingsPage: React.FC = () => {
         e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
     ) => {
         if (!settings) return;
+
         const { name, value, type } = e.target;
         const checked = (e.target as HTMLInputElement).checked;
 
         setSettings({
             ...settings,
-            [name]: type === 'checkbox' ? checked : type === 'number' ? Number(value) : value,
+            [name]:
+                type === 'checkbox'
+                    ? checked
+                    : type === 'number'
+                        ? Number(value)
+                        : value,
         });
+
+        // Clear message when user makes changes
+        if (message) {
+            setMessage(null);
+        }
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!settings) return;
 
+        // Validate settings
+        if (!validateSettings(settings)) {
+            setMessage({
+                type: 'error',
+                text: 'Please check your settings. Working hours end must be after start time.',
+            });
+            return;
+        }
+
         setSaving(true);
         setMessage(null);
+        setError(null);
+
         try {
+            // ✅ Use correct method name
             const response = await settingsService.updateSettings(settings);
             if (response.success) {
-                setMessage({ type: 'success', text: response.message || 'Settings saved successfully' });
+                setMessage({
+                    type: 'success',
+                    text: response.message || 'Settings saved successfully',
+                });
             } else {
-                setMessage({ type: 'error', text: response.message || 'Failed to save settings' });
+                setMessage({
+                    type: 'error',
+                    text: response.message || 'Failed to save settings',
+                });
             }
-        } catch (error) {
-            console.error('Error saving settings:', error);
-            setMessage({ type: 'error', text: 'Failed to save settings' });
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : 'Failed to save settings';
+            console.error('Error saving settings:', err);
+            setMessage({ type: 'error', text: errorMessage });
         } finally {
             setSaving(false);
         }
     };
 
+    const validateSettings = (settings: SystemSettings): boolean => {
+        // Validate working hours
+        if (settings.workingHoursStart >= settings.workingHoursEnd) {
+            return false;
+        }
+
+        // Validate leave allocations are non-negative
+        if (
+            settings.annualLeaveAllocation < 0 ||
+            settings.sickLeaveAllocation < 0 ||
+            settings.casualLeaveAllocation < 0
+        ) {
+            return false;
+        }
+
+        // Validate thresholds
+        if (settings.lateMarkThreshold < 0 || settings.halfDayThreshold <= 0) {
+            return false;
+        }
+
+        return true;
+    };
+
+    const dismissMessage = () => {
+        setMessage(null);
+    };
+
     if (loading) {
-        return <div className="loading-state">Loading settings...</div>;
+        return (
+            <div className="system-settings-container">
+                <div className="loading-state">Loading settings...</div>
+            </div>
+        );
+    }
+
+    if (error && !settings) {
+        return (
+            <div className="system-settings-container">
+                <div className="error-state">
+                    <p>Failed to load settings</p>
+                    <p className="error-details">{error}</p>
+                    <button
+                        className="btn-secondary"
+                        onClick={() => window.location.reload()}
+                    >
+                        Retry
+                    </button>
+                </div>
+            </div>
+        );
     }
 
     if (!settings) {
-        return <div className="error-state">Failed to load settings</div>;
+        return (
+            <div className="system-settings-container">
+                <div className="error-state">Failed to load settings</div>
+            </div>
+        );
     }
 
     return (
         <div className="system-settings-container">
             <div className="page-header">
-                <h2>System Settings</h2>
+                <div>
+                    <h2>System Settings</h2>
+                    <p className="page-subtitle">Configure system-wide settings and policies</p>
+                </div>
             </div>
 
             {message && (
-                <div className={`message ${message.type}`}>
-                    {message.type === 'success' && '✅'} {message.text}
+                <div className={`message message-${message.type}`}>
+                    <div className="message-content">
+                        <span className="message-icon">
+                            {message.type === 'success' ? '✅' : '⚠️'}
+                        </span>
+                        <span>{message.text}</span>
+                    </div>
+                    <button
+                        className="message-close"
+                        onClick={dismissMessage}
+                        aria-label="Dismiss message"
+                    >
+                        ✕
+                    </button>
                 </div>
             )}
 
@@ -91,34 +194,49 @@ export const SystemSettingsPage: React.FC = () => {
                 <div className="settings-section">
                     <div className="section-header">
                         <h3>General Settings</h3>
+                        <p className="section-description">
+                            Configure basic system parameters and working hours
+                        </p>
                     </div>
                     <div className="section-body">
                         <div className="form-grid">
                             <div className="form-group">
-                                <label>Working Hours Start</label>
+                                <label htmlFor="workingHoursStart">
+                                    Working Hours Start <span className="required">*</span>
+                                </label>
                                 <input
+                                    id="workingHoursStart"
                                     type="time"
                                     name="workingHoursStart"
                                     value={settings.workingHoursStart}
                                     onChange={handleChange}
                                     required
                                 />
+                                <small>Time when working day begins</small>
                             </div>
 
                             <div className="form-group">
-                                <label>Working Hours End</label>
+                                <label htmlFor="workingHoursEnd">
+                                    Working Hours End <span className="required">*</span>
+                                </label>
                                 <input
+                                    id="workingHoursEnd"
                                     type="time"
                                     name="workingHoursEnd"
                                     value={settings.workingHoursEnd}
                                     onChange={handleChange}
                                     required
                                 />
+                                <small>Time when working day ends</small>
                             </div>
 
                             <div className="form-group">
-                                <label>Late Mark Threshold (minutes)</label>
+                                <label htmlFor="lateMarkThreshold">
+                                    Late Mark Threshold (minutes)
+                                    <span className="required">*</span>
+                                </label>
                                 <input
+                                    id="lateMarkThreshold"
                                     type="number"
                                     name="lateMarkThreshold"
                                     value={settings.lateMarkThreshold}
@@ -131,8 +249,12 @@ export const SystemSettingsPage: React.FC = () => {
                             </div>
 
                             <div className="form-group">
-                                <label>Half-Day Threshold (hours)</label>
+                                <label htmlFor="halfDayThreshold">
+                                    Half-Day Threshold (hours)
+                                    <span className="required">*</span>
+                                </label>
                                 <input
+                                    id="halfDayThreshold"
                                     type="number"
                                     name="halfDayThreshold"
                                     value={settings.halfDayThreshold}
@@ -146,8 +268,11 @@ export const SystemSettingsPage: React.FC = () => {
                             </div>
 
                             <div className="form-group">
-                                <label>System Timezone</label>
+                                <label htmlFor="timezone">
+                                    System Timezone <span className="required">*</span>
+                                </label>
                                 <select
+                                    id="timezone"
                                     name="timezone"
                                     value={settings.timezone}
                                     onChange={handleChange}
@@ -159,11 +284,15 @@ export const SystemSettingsPage: React.FC = () => {
                                         </option>
                                     ))}
                                 </select>
+                                <small>Timezone for all system timestamps</small>
                             </div>
 
                             <div className="form-group">
-                                <label>Week Start Day</label>
+                                <label htmlFor="weekStartDay">
+                                    Week Start Day <span className="required">*</span>
+                                </label>
                                 <select
+                                    id="weekStartDay"
                                     name="weekStartDay"
                                     value={settings.weekStartDay}
                                     onChange={handleChange}
@@ -173,6 +302,7 @@ export const SystemSettingsPage: React.FC = () => {
                                     <option value="Sunday">Sunday</option>
                                     <option value="Saturday">Saturday</option>
                                 </select>
+                                <small>First day of the work week</small>
                             </div>
                         </div>
                     </div>
@@ -182,12 +312,19 @@ export const SystemSettingsPage: React.FC = () => {
                 <div className="settings-section">
                     <div className="section-header">
                         <h3>Leave Settings</h3>
+                        <p className="section-description">
+                            Configure leave allocations and overtime settings
+                        </p>
                     </div>
                     <div className="section-body">
                         <div className="form-grid">
                             <div className="form-group">
-                                <label>Annual Leave Allocation (days/year)</label>
+                                <label htmlFor="annualLeaveAllocation">
+                                    Annual Leave Allocation (days/year)
+                                    <span className="required">*</span>
+                                </label>
                                 <input
+                                    id="annualLeaveAllocation"
                                     type="number"
                                     name="annualLeaveAllocation"
                                     value={settings.annualLeaveAllocation}
@@ -196,11 +333,16 @@ export const SystemSettingsPage: React.FC = () => {
                                     max={60}
                                     required
                                 />
+                                <small>Annual leave days allocated per year</small>
                             </div>
 
                             <div className="form-group">
-                                <label>Sick Leave Allocation (days/year)</label>
+                                <label htmlFor="sickLeaveAllocation">
+                                    Sick Leave Allocation (days/year)
+                                    <span className="required">*</span>
+                                </label>
                                 <input
+                                    id="sickLeaveAllocation"
                                     type="number"
                                     name="sickLeaveAllocation"
                                     value={settings.sickLeaveAllocation}
@@ -209,11 +351,16 @@ export const SystemSettingsPage: React.FC = () => {
                                     max={60}
                                     required
                                 />
+                                <small>Sick leave days allocated per year</small>
                             </div>
 
                             <div className="form-group">
-                                <label>Casual Leave Allocation (days/year)</label>
+                                <label htmlFor="casualLeaveAllocation">
+                                    Casual Leave Allocation (days/year)
+                                    <span className="required">*</span>
+                                </label>
                                 <input
+                                    id="casualLeaveAllocation"
                                     type="number"
                                     name="casualLeaveAllocation"
                                     value={settings.casualLeaveAllocation}
@@ -222,11 +369,16 @@ export const SystemSettingsPage: React.FC = () => {
                                     max={60}
                                     required
                                 />
+                                <small>Casual leave days allocated per year</small>
                             </div>
 
                             <div className="form-group">
-                                <label>Overtime Rate (multiplier)</label>
+                                <label htmlFor="overtimeRate">
+                                    Overtime Rate (multiplier)
+                                    <span className="required">*</span>
+                                </label>
                                 <input
+                                    id="overtimeRate"
                                     type="number"
                                     name="overtimeRate"
                                     value={settings.overtimeRate}
@@ -236,7 +388,7 @@ export const SystemSettingsPage: React.FC = () => {
                                     step={0.5}
                                     required
                                 />
-                                <small>e.g., 1.5 = 1.5x regular pay</small>
+                                <small>e.g., 1.5 = 1.5x regular pay for overtime</small>
                             </div>
                         </div>
                     </div>
@@ -245,35 +397,56 @@ export const SystemSettingsPage: React.FC = () => {
                 {/* Notification Settings Section */}
                 <div className="settings-section">
                     <div className="section-header">
-                        <h3>Notification Settings</h3>
+                        <h3>Notification & Feature Settings</h3>
+                        <p className="section-description">
+                            Enable or disable system features and notifications
+                        </p>
                     </div>
                     <div className="section-body">
                         <div className="form-group checkbox-group">
-                            <label className="checkbox-label">
+                            <label
+                                className="checkbox-label"
+                                htmlFor="emailNotificationsEnabled"
+                            >
                                 <input
+                                    id="emailNotificationsEnabled"
                                     type="checkbox"
                                     name="emailNotificationsEnabled"
                                     checked={settings.emailNotificationsEnabled}
                                     onChange={handleChange}
                                 />
                                 <div className="checkbox-content">
-                                    <span>Enable Email Notifications</span>
-                                    <small>Send email notifications for leave approvals, attendance alerts, etc.</small>
+                                    <span className="checkbox-title">
+                                        Enable Email Notifications
+                                    </span>
+                                    <small className="checkbox-description">
+                                        Send email notifications for leave approvals, attendance
+                                        alerts, and system events
+                                    </small>
                                 </div>
                             </label>
                         </div>
 
                         <div className="form-group checkbox-group">
-                            <label className="checkbox-label">
+                            <label
+                                className="checkbox-label"
+                                htmlFor="overtimeEnabled"
+                            >
                                 <input
+                                    id="overtimeEnabled"
                                     type="checkbox"
                                     name="overtimeEnabled"
                                     checked={settings.overtimeEnabled}
                                     onChange={handleChange}
                                 />
                                 <div className="checkbox-content">
-                                    <span>Enable Overtime Tracking</span>
-                                    <small>Track and calculate overtime hours for employees</small>
+                                    <span className="checkbox-title">
+                                        Enable Overtime Tracking
+                                    </span>
+                                    <small className="checkbox-description">
+                                        Track and calculate overtime hours for employees working
+                                        beyond standard working hours
+                                    </small>
                                 </div>
                             </label>
                         </div>
@@ -282,11 +455,18 @@ export const SystemSettingsPage: React.FC = () => {
 
                 {/* Save Button */}
                 <div className="form-actions">
-                    <button type="submit" className="btn-primary" disabled={saving}>
-                        {saving ? 'Saving...' : 'Save Settings'}
+                    <button
+                        type="submit"
+                        className="btn-primary"
+                        disabled={saving}
+                        title={saving ? 'Saving settings...' : 'Save all settings'}
+                    >
+                        {saving ? 'Saving...' : '💾 Save Settings'}
                     </button>
                 </div>
             </form>
         </div>
     );
 };
+
+export default SystemSettingsPage;

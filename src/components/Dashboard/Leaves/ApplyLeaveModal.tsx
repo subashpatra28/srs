@@ -1,7 +1,8 @@
 // src/components/Dashboard/Leaves/ApplyLeaveModal.tsx
 import React, { useState } from 'react';
-import { leaveService, ApplyLeaveData } from '../../../services/leaveService';
+import { leaveService } from '../../../services/leaveService';
 import { LeaveType } from '../../../types/leaves.types';
+import axios from 'axios';
 import './ApplyLeaveModal.css';
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
 }
 
 export const ApplyLeaveModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
-    const [type, setType] = useState<LeaveType>('Casual');
+    const [type, setType] = useState<LeaveType>('casual');   // ✅ lowercase, matches DB check constraint
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [reason, setReason] = useState('');
@@ -45,31 +46,21 @@ export const ApplyLeaveModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
 
         setLoading(true);
         try {
-            const leaveData: ApplyLeaveData = {
-                type,
-                startDate,
-                endDate,
-                days,
-                reason
-            };
+            await leaveService.apply({ type, startDate, endDate, reason });   // ✅ no 'days' field — backend computes it
 
-            const response = await leaveService.applyLeave(leaveData);
-
-            if (response.success) {
-                onSuccess();
-                onClose();
-                // Reset form
-                setType('Casual');
-                setStartDate('');
-                setEndDate('');
-                setReason('');
-            } else {
-                setError(response.message || 'Failed to submit leave application');
-            }
+            onSuccess();
+            onClose();
+            setType('casual');
+            setStartDate('');
+            setEndDate('');
+            setReason('');
         } catch (err) {
-            // ✅ FIX: Log the error for debugging
             console.error('Leave submission error:', err);
-            setError('Failed to submit leave application');
+            if (axios.isAxiosError(err) && err.response?.data?.detail) {
+                setError(err.response.data.detail);   // ✅ surfaces real backend error (e.g. "Insufficient leave balance")
+            } else {
+                setError('Failed to submit leave application');
+            }
         } finally {
             setLoading(false);
         }
@@ -95,10 +86,10 @@ export const ApplyLeaveModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
                             onChange={(e) => setType(e.target.value as LeaveType)}
                             required
                         >
-                            <option value="Sick">Sick Leave</option>
-                            <option value="Casual">Casual Leave</option>
-                            <option value="Annual">Annual Leave</option>
-                            <option value="Unpaid">Unpaid Leave</option>
+                            <option value="sick">Sick Leave</option>
+                            <option value="casual">Casual Leave</option>
+                            <option value="annual">Annual Leave</option>
+                            <option value="unpaid">Unpaid Leave</option>
                         </select>
                     </div>
 

@@ -47,7 +47,7 @@ const AttendanceReportsPage: React.FC = () => {
             setLoading(true);
             try {
                 // ✅ FIXED: filters is now actually used in the API call
-                const result = await attendanceService.getReportData(filters);
+                const result = await attendanceService.getReports(filters);
                 setReportData(result);
             } catch (error) {
                 console.error('Failed to fetch report data:', error);

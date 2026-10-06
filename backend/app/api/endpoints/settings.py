@@ -1,0 +1,51 @@
+# app/api/endpoints/settings.py
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy.orm import Session
+from app.core.database import get_db
+from app.core.dependencies import require_admin
+from app.models.user import User
+from app.models.settings import SystemSettings
+from app.models.audit import AuditLog
+from app.schemas.settings_schema import SystemSettingsOut, AuditLogOut
+
+router = APIRouter(prefix="/api/v1/settings", tags=["Settings"])
+
+@router.get("/system", response_model=SystemSettingsOut)
+def get_settings(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    s = db.query(SystemSettings).first()
+    if not s:
+        s = SystemSettings()
+        db.add(s); db.commit(); db.refresh(s)
+    return SystemSettingsOut(
+        workingHoursStart=s.working_hours_start, workingHoursEnd=s.working_hours_end,
+        lateMarkThreshold=s.late_mark_threshold, halfDayThreshold=s.half_day_threshold,
+        annualLeaveAllocation=s.annual_leave_allocation, sickLeaveAllocation=s.sick_leave_allocation,
+        casualLeaveAllocation=s.casual_leave_allocation, emailNotificationsEnabled=s.email_notifications_enabled,
+        timezone=s.timezone, weekStartDay=s.week_start_day, overtimeEnabled=s.overtime_enabled,
+        overtimeRate=float(s.overtime_rate)
+    )
+
+@router.put("/system", response_model=SystemSettingsOut)
+def update_settings(payload: SystemSettingsOut, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    s = db.query(SystemSettings).first()
+    s.working_hours_start = payload.workingHoursStart
+    s.working_hours_end = payload.workingHoursEnd
+    s.late_mark_threshold = payload.lateMarkThreshold
+    s.half_day_threshold = payload.halfDayThreshold
+    s.annual_leave_allocation = payload.annualLeaveAllocation
+    s.sick_leave_allocation = payload.sickLeaveAllocation
+    s.casual_leave_allocation = payload.casualLeaveAllocation
+    s.email_notifications_enabled = payload.emailNotificationsEnabled
+    s.timezone = payload.timezone
+    s.week_start_day = payload.weekStartDay
+    s.overtime_enabled = payload.overtimeEnabled
+    s.overtime_rate = payload.overtimeRate
+    db.commit()
+    return payload
+
+@router.get("/audit-logs", response_model=list[AuditLogOut])
+def audit_logs(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    logs = db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(200).all()
+    return [AuditLogOut(id=str(l.id), timestamp=l.created_at.isoformat(), userId=str(l.user_id or ""),
+            userName=l.user_name or "System", userRole=l.user_role or "", action=l.action,
+            tableAffected=l.table_affected, details=l.details or {}, ipAddress=l.ip_address or "") for l in logs]

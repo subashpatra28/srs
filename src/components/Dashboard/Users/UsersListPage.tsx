@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, UserRole, UserStatus, UserFilters } from '../../../types/users.types';
 import './UsersListPage.css';
-import { userService } from '../../../services/userServices';
+import { userServices } from '../../../services/userServices';
 
 export const UsersListPage: React.FC = () => {
     const [users, setUsers] = useState<User[]>([]);
@@ -22,8 +22,8 @@ export const UsersListPage: React.FC = () => {
             setLoading(true);
             try {
                 const [usersData, deptData] = await Promise.all([
-                    userService.getUsers(),
-                    userService.getDepartments(),
+                    userServices.list(),           // ✅ was getUsers()
+                    userServices.getDepartments(), // ✅ now exists
                 ]);
                 setUsers(usersData);
                 setDepartments(deptData);
@@ -58,8 +58,8 @@ export const UsersListPage: React.FC = () => {
         const newStatus: UserStatus = currentStatus === 'Active' ? 'Inactive' : 'Active';
         if (window.confirm(`Are you sure you want to ${newStatus.toLowerCase()} this user?`)) {
             try {
-                await userService.toggleStatus(userId, newStatus);
-                setUsers(users.map((u) => (u.id === userId ? { ...u, status: newStatus } : u)));
+                const updatedUser = await userServices.toggleStatus(userId); // ✅ backend flips & returns updated user
+                setUsers(users.map((u) => (u.id === userId ? updatedUser : u)));
             } catch (error) {
                 console.error('Error toggling status:', error);
             }

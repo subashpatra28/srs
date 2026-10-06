@@ -9,17 +9,16 @@ import './LeaveDetailsPage.css';
 export const LeaveDetailsPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    // ✅ FIX: Use null consistently (not undefined)
     const [leave, setLeave] = useState<LeaveRequest | null>(null);
     const [loading, setLoading] = useState(true);
+    const [cancelling, setCancelling] = useState(false);
 
     useEffect(() => {
         const fetchLeave = async () => {
             if (!id) return;
             setLoading(true);
             try {
-                const data = await leaveService.getLeaveById(id);
-                // ✅ FIX: Ensure we set null if not found, not undefined
+                const data = await leaveService.getDetails(id);   // ✅ was getLeaveById(id)
                 setLeave(data ?? null);
             } catch (error) {
                 console.error('Error fetching leave details:', error);
@@ -31,6 +30,22 @@ export const LeaveDetailsPage: React.FC = () => {
 
         fetchLeave();
     }, [id]);
+
+    const handleCancel = async () => {
+        if (!id) return;
+        if (window.confirm('Are you sure you want to cancel this application?')) {
+            setCancelling(true);
+            try {
+                await leaveService.cancel(id);   // ✅ now actually wired up, was a no-op comment before
+                navigate('/leaves');
+            } catch (error) {
+                console.error('Error cancelling leave:', error);
+                alert('Failed to cancel leave application');
+            } finally {
+                setCancelling(false);
+            }
+        }
+    };
 
     if (loading) {
         return <div className="loading-state">Loading...</div>;
@@ -116,14 +131,10 @@ export const LeaveDetailsPage: React.FC = () => {
                     <div className="action-buttons">
                         <button
                             className="btn-danger"
-                            onClick={() => {
-                                if (window.confirm('Are you sure you want to cancel this application?')) {
-                                    // Add cancel logic here
-                                    navigate('/leaves');
-                                }
-                            }}
+                            onClick={handleCancel}
+                            disabled={cancelling}
                         >
-                            Cancel Application
+                            {cancelling ? 'Cancelling...' : 'Cancel Application'}
                         </button>
                     </div>
                 )}

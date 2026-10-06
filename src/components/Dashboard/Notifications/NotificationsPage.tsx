@@ -16,13 +16,12 @@ export const NotificationsPage: React.FC = () => {
     });
     const [selectedNotifications, setSelectedNotifications] = useState<Set<string>>(new Set());
 
-    // ✅ FIX: Define async function INSIDE useEffect
     useEffect(() => {
         const loadNotifications = async () => {
             setLoading(true);
             try {
-                const data = await notificationService.getNotifications(filters);
-                setNotifications(data.notifications);
+                const data = await notificationService.list(filters);   // ✅ was getNotifications(filters)
+                setNotifications(data);                                 // ✅ list() returns array directly, no .notifications wrapper
             } catch (error) {
                 console.error('Error loading notifications:', error);
             } finally {
@@ -35,7 +34,7 @@ export const NotificationsPage: React.FC = () => {
 
     const handleMarkAsRead = async (id: string) => {
         try {
-            await notificationService.markAsRead(id);
+            await notificationService.markRead(id);   // ✅ was markAsRead(id)
             setNotifications(notifications.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
         } catch (error) {
             console.error('Error marking as read:', error);
@@ -44,7 +43,7 @@ export const NotificationsPage: React.FC = () => {
 
     const handleMarkAllAsRead = async () => {
         try {
-            await notificationService.markAllAsRead();
+            await notificationService.markAllRead();   // ✅ was markAllAsRead()
             setNotifications(notifications.map((n) => ({ ...n, isRead: true })));
         } catch (error) {
             console.error('Error marking all as read:', error);
@@ -54,7 +53,7 @@ export const NotificationsPage: React.FC = () => {
     const handleDelete = async (id: string) => {
         if (window.confirm('Delete this notification?')) {
             try {
-                await notificationService.deleteNotification(id);
+                await notificationService.remove(id);   // ✅ was deleteNotification(id)
                 setNotifications(notifications.filter((n) => n.id !== id));
             } catch (error) {
                 console.error('Error deleting:', error);
@@ -66,7 +65,7 @@ export const NotificationsPage: React.FC = () => {
         if (window.confirm(`Delete ${selectedNotifications.size} selected notifications?`)) {
             try {
                 for (const id of selectedNotifications) {
-                    await notificationService.deleteNotification(id);
+                    await notificationService.remove(id);   // ✅ was deleteNotification(id)
                 }
                 setNotifications(notifications.filter((n) => !selectedNotifications.has(n.id)));
                 setSelectedNotifications(new Set());
@@ -85,9 +84,6 @@ export const NotificationsPage: React.FC = () => {
         }
         setSelectedNotifications(newSet);
     };
-
-    // ✅ FIX: Remove unused function
-    // const toggleSelectAll - REMOVED since not used
 
     const getNotificationIcon = (type: NotificationType) => {
         const icons: Record<NotificationType, string> = {
@@ -134,7 +130,6 @@ export const NotificationsPage: React.FC = () => {
                 </div>
             </div>
 
-            {/* Filters */}
             <div className="filters-section">
                 <div className="filter-group">
                     <label>Type</label>
@@ -178,7 +173,6 @@ export const NotificationsPage: React.FC = () => {
                 </div>
             </div>
 
-            {/* Notifications List */}
             <div className="notifications-list">
                 {notifications.length > 0 ? (
                     notifications.map((notification) => (

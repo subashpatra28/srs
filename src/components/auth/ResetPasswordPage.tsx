@@ -34,7 +34,7 @@ const ResetPasswordPage: React.FC = () => {
             }
 
             try {
-                await authService.validateResetToken(token);
+                await authService.validateToken(token);
                 setTokenValid(true);
             } catch (err) {
                 setTokenValid(false);

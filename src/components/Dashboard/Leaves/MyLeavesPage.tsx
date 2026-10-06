@@ -21,7 +21,7 @@ export const MyLeavesPage: React.FC = () => {
             setLoading(true);
             try {
                 const [balData, leaveData] = await Promise.all([
-                    leaveService.getBalances(),
+                    leaveService.getBalance(),
                     leaveService.getMyLeaves()
                 ]);
                 setBalances(balData);
@@ -129,7 +129,7 @@ export const MyLeavesPage: React.FC = () => {
                         // Reload data on success
                         setLoading(true);
                         Promise.all([
-                            leaveService.getBalances(),
+                            leaveService.getBalance(),
                             leaveService.getMyLeaves()
                         ]).then(([balData, leaveData]) => {
                             setBalances(balData);

@@ -46,7 +46,7 @@ const DashboardPage: React.FC = () => {
         const fetchDashboard = async (): Promise<void> => {
             try {
                 setIsLoading(true);
-                const result = await dashboardService.getDashboardData();
+                const result = await dashboardService.getDashboard();
                 setData(result);
             } catch (err) {
                 console.error("Failed to load dashboard:", err);

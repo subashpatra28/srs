@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { User, UserSummary } from '../../../types/users.types';
 import './UserDetailsPage.css';
-import { userService } from '../../../services/userServices';
+import { userServices } from '../../../services/userServices';
 
 export const UserDetailsPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -18,8 +18,8 @@ export const UserDetailsPage: React.FC = () => {
             setLoading(true);
             try {
                 const [userData, summaryData] = await Promise.all([
-                    userService.getUserById(id),
-                    userService.getUserSummary(id),
+                    userServices.get(id),
+                    userServices.getSummary(id),
                 ]);
                 setUser(userData ?? null);
                 setSummary(summaryData);
@@ -37,7 +37,7 @@ export const UserDetailsPage: React.FC = () => {
         if (!id) return;
         if (window.confirm('Initialize leave balance for this user?')) {
             try {
-                await userService.initializeLeaveBalance(id);
+                await userServices.initializeLeaveBalance(id);
                 alert('Leave balance initialized successfully');
             } catch (error) {
                 console.error('Error initializing leave:', error);

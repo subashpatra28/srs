@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { UserFormData } from '../../../types/users.types';
 import './UserFormPage.css';
-import { userService } from '../../../services/userServices';
+import { userServices } from '../../../services/userServices';
+import axios from 'axios';
 
 export const EditUserPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -28,8 +29,8 @@ export const EditUserPage: React.FC = () => {
             setLoading(true);
             try {
                 const [user, depts] = await Promise.all([
-                    userService.getUserById(id),
-                    userService.getDepartments(),
+                    userServices.get(id),           // ✅ was getUserById(id)
+                    userServices.getDepartments(),
                 ]);
                 if (user) {
                     setFormData({
@@ -37,9 +38,9 @@ export const EditUserPage: React.FC = () => {
                         email: user.email,
                         firstName: user.firstName,
                         lastName: user.lastName,
-                        department: user.department,
+                        department: user.department || '',   // ✅ guard optional field
                         role: user.role,
-                        phone: user.phone,
+                        phone: user.phone || '',
                     });
                 }
                 setDepartments(depts);
@@ -78,15 +79,15 @@ export const EditUserPage: React.FC = () => {
 
         setSubmitting(true);
         try {
-            const response = await userService.updateUser(id, formData);
-            if (response.success) {
-                navigate('/users');
-            } else {
-                setError(response.message || 'Failed to update user');
-            }
+            await userServices.update(id, formData);   // ✅ was updateUser(id, formData)
+            navigate('/users');
         } catch (err) {
             console.error('Error updating user:', err);
-            setError('Failed to update user');
+            if (axios.isAxiosError(err) && err.response?.data?.detail) {
+                setError(err.response.data.detail);
+            } else {
+                setError('Failed to update user');
+            }
         } finally {
             setSubmitting(false);
         }
@@ -96,8 +97,8 @@ export const EditUserPage: React.FC = () => {
         if (!id) return;
         if (window.confirm('Are you sure you want to reset this user password?')) {
             try {
-                await userService.resetPassword(id);
-                alert('Password reset successfully');
+                const res = await userServices.resetPassword(id);   // ✅ now exists
+                alert(`Password reset successfully. Temporary password: ${res.temporaryPassword}`);
             } catch (error) {
                 console.error('Error resetting password:', error);
                 alert('Failed to reset password');
@@ -109,11 +110,15 @@ export const EditUserPage: React.FC = () => {
         if (!id) return;
         if (window.confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
             try {
-                await userService.deleteUser(id);
+                await userServices.remove(id);   // ✅ was deleteUser(id)
                 navigate('/users');
             } catch (error) {
                 console.error('Error deleting user:', error);
-                alert('Failed to delete user');
+                if (axios.isAxiosError(error) && error.response?.data?.detail) {
+                    alert(error.response.data.detail);  // ✅ surfaces "cannot be deleted" guard from backend
+                } else {
+                    alert('Failed to delete user');
+                }
             }
         }
     };

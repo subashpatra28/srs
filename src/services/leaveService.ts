@@ -1,108 +1,48 @@
 // src/services/leaveService.ts
-import { LeaveRequest, LeaveBalance, LeaveType } from '../types/leaves.types';
 import axios from "axios";
+import type { LeaveRequest, LeaveBalance, LeaveType } from '../types/leaves.types';
 
-// const MOCK_BALANCES: LeaveBalance[] = [
-//     { type: 'Sick', total: 10, used: 2, remaining: 8 },
-//     { type: 'Casual', total: 12, used: 5, remaining: 7 },
-//     { type: 'Annual', total: 20, used: 10, remaining: 10 },
-//     { type: 'Unpaid', total: 0, used: 0, remaining: 0 },
-// ];
-
-// const MOCK_LEAVES: LeaveRequest[] = [
-//     {
-//         id: '1',
-//         employeeId: 'EMP001',
-//         employeeName: 'John Doe',
-//         type: 'Sick',
-//         startDate: '2023-10-01',
-//         endDate: '2023-10-03',
-//         days: 3,
-//         reason: 'Flu and fever',
-//         status: 'Approved',
-//         appliedDate: '2023-09-28',
-//         approverName: 'Manager Smith',
-//         approvedDate: '2023-09-29',
-//     },
-//     {
-//         id: '2',
-//         employeeId: 'EMP001',
-//         employeeName: 'John Doe',
-//         type: 'Casual',
-//         startDate: '2023-11-15',
-//         endDate: '2023-11-16',
-//         days: 2,
-//         reason: 'Family function',
-//         status: 'Pending',
-//         appliedDate: '2023-11-01',
-//     },
-// ];
-
-// ✅ FIX: Create proper type for applyLeave data
-export interface ApplyLeaveData {
-    type: LeaveType;
-    startDate: string;
-    endDate: string;
-    days: number;
-    reason: string;
-}
-
-// ✅ FIX: Create proper type for updateStatus response
-export interface UpdateStatusResponse {
-    success: boolean;
-    message?: string;
-}
-
-// export const leaveService = {
-//     getBalances: (): Promise<LeaveBalance[]> => {
-//         return Promise.resolve(MOCK_BALANCES);
-//     },
-
-//     getMyLeaves: (): Promise<LeaveRequest[]> => {
-//         return Promise.resolve(MOCK_LEAVES);
-//     },
-
-//     getPendingApprovals: (): Promise<LeaveRequest[]> => {
-//         return Promise.resolve(MOCK_LEAVES.filter(l => l.status === 'Pending'));
-//     },
-
-//     // ✅ FIX: Use proper type instead of 'any'
-//     applyLeave: (data: ApplyLeaveData): Promise<UpdateStatusResponse> => {
-//         console.log('Submitting:', data);
-//         // Validate data
-//         if (!data.type || !data.startDate || !data.endDate || !data.reason) {
-//             return Promise.resolve({ success: false, message: 'Missing required fields' });
-//         }
-//         return Promise.resolve({ success: true });
-//     },
-
-//     // ✅ FIX: Use proper types for status parameter
-//     updateStatus: (
-//         id: string,
-//         status: LeaveStatus,
-//         reason?: string
-//     ): Promise<UpdateStatusResponse> => {
-//         console.log(`Updating ${id} to ${status}`, reason);
-//         return Promise.resolve({ success: true });
-//     },
-
-//     getLeaveById: (id: string): Promise<LeaveRequest | undefined> => {
-//         return Promise.resolve(MOCK_LEAVES.find(l => l.id === id));
-//     },
-// };
-
-// src/services/leaveService.ts
 const API_BASE = import.meta.env.VITE_API_BASE_URL;
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
+
+// ✅ Helper function to create error with cause
+const createError = (message: string, originalError: unknown): Error => {
+    const error = new Error(message);
+    if (originalError instanceof Error) {
+        Object.assign(error, { cause: originalError });
+    } else {
+        Object.assign(error, { cause: new Error(String(originalError)) });
+    }
+    return error;
+};
+
+// ✅ Helper to extract error message from axios error
+const getErrorMessage = (error: unknown): string => {
+    if (axios.isAxiosError(error)) {
+        return (
+            error.response?.data?.message ||
+            error.response?.data?.error ||
+            error.message ||
+            'Unknown error occurred'
+        );
+    }
+    if (error instanceof Error) {
+        return error.message;
+    }
+    return String(error);
+};
 
 export const leaveService = {
     getBalance: async (): Promise<LeaveBalance[]> => {
         try {
-            const res = await axios.get(`${API_BASE}/leaves/balance`, { headers: authHeader() });
+            const res = await axios.get(`${API_BASE}/leaves/balance`, {
+                headers: authHeader(),
+            });
             return res.data;
         } catch (error) {
-            console.error('Failed to fetch leave balance:', error);
-            throw error;
+            const message = getErrorMessage(error);
+            console.error('Failed to fetch leave balance:', message, error);
+            throw createError(`Failed to fetch leave balance: ${message}`, error);
         }
     },
 
@@ -114,8 +54,9 @@ export const leaveService = {
             });
             return res.data;
         } catch (error) {
-            console.error('Failed to fetch my leaves:', error);
-            throw error;
+            const message = getErrorMessage(error);
+            console.error('Failed to fetch my leaves:', message, error);
+            throw createError(`Failed to fetch my leaves: ${message}`, error);
         }
     },
 
@@ -126,58 +67,124 @@ export const leaveService = {
         reason: string;
     }): Promise<LeaveRequest> => {
         try {
-            const res = await axios.post(`${API_BASE}/leaves`, data, { headers: authHeader() });
+            // ✅ Validate data before sending
+            if (!data.type || !data.startDate || !data.endDate || !data.reason) {
+                throw new Error('Missing required fields: type, startDate, endDate, reason');
+            }
+
+            const res = await axios.post(`${API_BASE}/leaves`, data, {
+                headers: authHeader(),
+            });
             return res.data;
         } catch (error) {
-            console.error('Failed to apply for leave:', error);
-            throw error;
+            const message = getErrorMessage(error);
+            console.error('Failed to apply for leave:', message, error);
+            throw createError(`Failed to apply for leave: ${message}`, error);
         }
     },
 
     getPending: async (): Promise<LeaveRequest[]> => {
         try {
-            const res = await axios.get(`${API_BASE}/leaves/pending`, { headers: authHeader() });
+            const res = await axios.get(`${API_BASE}/leaves/pending`, {
+                headers: authHeader(),
+            });
             return res.data;
         } catch (error) {
-            console.error('Failed to fetch pending leaves:', error);
-            throw error;
+            const message = getErrorMessage(error);
+            console.error('Failed to fetch pending leaves:', message, error);
+            throw createError(`Failed to fetch pending leaves: ${message}`, error);
         }
     },
 
     getHistory: async (): Promise<LeaveRequest[]> => {
         try {
-            const res = await axios.get(`${API_BASE}/leaves/history`, { headers: authHeader() });
+            const res = await axios.get(`${API_BASE}/leaves/history`, {
+                headers: authHeader(),
+            });
             return res.data;
         } catch (error) {
-            console.error('Failed to fetch leave history:', error);
-            throw error;
+            const message = getErrorMessage(error);
+            console.error('Failed to fetch leave history:', message, error);
+            throw createError(`Failed to fetch leave history: ${message}`, error);
         }
     },
 
+    // ✅ IMPROVED: Better error handling with cause
     getDetails: async (id: string): Promise<LeaveRequest> => {
         try {
-            const res = await axios.get(`${API_BASE}/leaves/${id}`, { headers: authHeader() });
+            // Validate ID format before making request
+            if (!id || id.trim() === '') {
+                throw new Error('Invalid leave ID: ID cannot be empty');
+            }
+
+            const res = await axios.get(`${API_BASE}/leaves/${id}`, {
+                headers: authHeader(),
+            });
             return res.data;
         } catch (error) {
-            console.error(`Failed to fetch leave details for ${id}:`, error);
-            throw error;
+            if (axios.isAxiosError(error)) {
+                if (error.response?.status === 404) {
+                    const notFoundError = new Error(
+                        `Leave request with ID "${id}" not found`
+                    );
+                    Object.assign(notFoundError, { cause: error });
+                    throw notFoundError;
+                } else if (error.response?.status === 422) {
+                    const invalidError = new Error(
+                        `Invalid leave ID format: "${id}"`
+                    );
+                    Object.assign(invalidError, { cause: error });
+                    throw invalidError;
+                } else if (error.response?.status === 401) {
+                    const authError = new Error(
+                        'Authentication failed. Please log in again.'
+                    );
+                    Object.assign(authError, { cause: error });
+                    throw authError;
+                } else if (error.response?.status === 403) {
+                    const forbiddenError = new Error(
+                        'You do not have permission to view this leave request'
+                    );
+                    Object.assign(forbiddenError, { cause: error });
+                    throw forbiddenError;
+                }
+            }
+
+            const message = getErrorMessage(error);
+            console.error(`Failed to fetch leave details for ${id}:`, message, error);
+            throw createError(
+                `Failed to fetch leave details for ID "${id}": ${message}`,
+                error
+            );
         }
     },
 
     approve: async (id: string): Promise<LeaveRequest> => {
         try {
+            if (!id || id.trim() === '') {
+                throw new Error('Invalid leave ID: ID cannot be empty');
+            }
+
             const res = await axios.post(`${API_BASE}/leaves/${id}/approve`, null, {
                 headers: authHeader(),
             });
             return res.data;
         } catch (error) {
-            console.error(`Failed to approve leave ${id}:`, error);
-            throw error;
+            const message = getErrorMessage(error);
+            console.error(`Failed to approve leave ${id}:`, message, error);
+            throw createError(`Failed to approve leave ${id}: ${message}`, error);
         }
     },
 
     reject: async (id: string, rejectionReason: string): Promise<LeaveRequest> => {
         try {
+            if (!id || id.trim() === '') {
+                throw new Error('Invalid leave ID: ID cannot be empty');
+            }
+            if (!rejectionReason || rejectionReason.trim() === '') {
+                throw new Error('Rejection reason is required and cannot be empty');
+            }
+
             const res = await axios.post(
                 `${API_BASE}/leaves/${id}/reject`,
                 { rejectionReason },
@@ -185,38 +192,59 @@ export const leaveService = {
             );
             return res.data;
         } catch (error) {
-            console.error(`Failed to reject leave ${id}:`, error);
-            throw error;
+            const message = getErrorMessage(error);
+            console.error(`Failed to reject leave ${id}:`, message, error);
+            throw createError(`Failed to reject leave ${id}: ${message}`, error);
         }
     },
 
-    // ✅ NEW: Helper method to update status (wraps approve/reject)
+    // ✅ Helper method to update status (wraps approve/reject)
     updateStatus: async (
         id: string,
         status: 'Approved' | 'Rejected',
         rejectionReason?: string
     ): Promise<LeaveRequest> => {
-        if (status === 'Approved') {
-            return leaveService.approve(id);
-        } else if (status === 'Rejected') {
-            if (!rejectionReason) {
-                throw new Error('Rejection reason is required');
+        try {
+            if (!id || id.trim() === '') {
+                throw new Error('Invalid leave ID: ID cannot be empty');
             }
-            return leaveService.reject(id, rejectionReason);
-        } else {
-            throw new Error(`Invalid status: ${status}`);
+
+            if (status === 'Approved') {
+                return await leaveService.approve(id);
+            } else if (status === 'Rejected') {
+                if (!rejectionReason || rejectionReason.trim() === '') {
+                    throw new Error(
+                        'Rejection reason is required when rejecting a leave request'
+                    );
+                }
+                return await leaveService.reject(id, rejectionReason);
+            } else {
+                throw new Error(`Invalid leave status: "${status}". Must be "Approved" or "Rejected"`);
+            }
+        } catch (error) {
+            const message = getErrorMessage(error);
+            console.error(`Failed to update leave ${id} status to ${status}:`, message, error);
+            throw createError(
+                `Failed to update leave status: ${message}`,
+                error
+            );
         }
     },
 
-    cancel: async (id: string) => {
+    cancel: async (id: string): Promise<{ success: boolean; message?: string }> => {
         try {
+            if (!id || id.trim() === '') {
+                throw new Error('Invalid leave ID: ID cannot be empty');
+            }
+
             const res = await axios.post(`${API_BASE}/leaves/${id}/cancel`, null, {
                 headers: authHeader(),
             });
             return res.data;
         } catch (error) {
-            console.error(`Failed to cancel leave ${id}:`, error);
-            throw error;
+            const message = getErrorMessage(error);
+            console.error(`Failed to cancel leave ${id}:`, message, error);
+            throw createError(`Failed to cancel leave ${id}: ${message}`, error);
         }
     },
 };

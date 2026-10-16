@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date
 from app.core.database import get_db
-from app.core.dependencies import require_admin, get_current_user
+from app.core.dependencies import require_admin, get_current_user, require_manager_or_admin
 from app.core.security import hash_password
 from app.models.user import User
 from app.models.attendance import Attendance
@@ -38,7 +38,7 @@ def list_users(
     return [to_user_out(u) for u in q.all()]
 
 @router.post("", response_model=UserOut)
-def create_user(payload: UserFormData, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def create_user(payload: UserFormData, current_user: User = Depends(require_manager_or_admin), db: Session = Depends(get_db)):
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(400, "Email already exists")
     if db.query(User).filter(User.employee_id == payload.employeeId).first():
@@ -55,15 +55,15 @@ def create_user(payload: UserFormData, admin: User = Depends(require_admin), db:
     db.commit()
     db.refresh(user)
 
-    # Initialize leave balances for new user
     for lt, total in [("sick",10), ("casual",10), ("annual",15), ("unpaid",0)]:
         db.add(LeaveBalance(user_id=user.id, leave_type=lt, total=total, used=0, year=date.today().year))
     db.commit()
 
     return to_user_out(user)
 
+
 @router.put("/{user_id}", response_model=UserOut)
-def update_user(user_id: int, payload: UserFormData, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def update_user(user_id: int, payload: UserFormData, current_user: User = Depends(require_manager_or_admin), db: Session = Depends(get_db)):
     user = db.query(User).get(user_id)
     if not user:
         raise HTTPException(404, "User not found")

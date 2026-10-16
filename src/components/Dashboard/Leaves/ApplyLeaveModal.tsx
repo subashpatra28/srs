@@ -2,7 +2,6 @@
 import React, { useState } from 'react';
 import { leaveService } from '../../../services/leaveService';
 import { LeaveType } from '../../../types/leaves.types';
-import axios from 'axios';
 import './ApplyLeaveModal.css';
 
 interface Props {
@@ -56,11 +55,7 @@ export const ApplyLeaveModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
             setReason('');
         } catch (err) {
             console.error('Leave submission error:', err);
-            if (axios.isAxiosError(err) && err.response?.data?.detail) {
-                setError(err.response.data.detail);   // ✅ surfaces real backend error (e.g. "Insufficient leave balance")
-            } else {
-                setError('Failed to submit leave application');
-            }
+            setError(err instanceof Error ? err.message : 'Failed to submit leave application');
         } finally {
             setLoading(false);
         }

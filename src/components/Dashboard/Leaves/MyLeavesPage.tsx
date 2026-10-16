@@ -1,6 +1,6 @@
 // src/components/Dashboard/Leaves/MyLeavesPage.tsx
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { leaveService } from '../../../services/leaveService';
 import { LeaveRequest, LeaveBalance, LeaveStatus } from '../../../types/leaves.types';
 import { StatusBadge } from './components/StatusBadge';
@@ -11,9 +11,12 @@ export const MyLeavesPage: React.FC = () => {
     const [balances, setBalances] = useState<LeaveBalance[]>([]);
     const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
     const [filter, setFilter] = useState<LeaveStatus | 'All'>('All');
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [loading, setLoading] = useState(true);
+    const location = useLocation();
     const navigate = useNavigate();
+    const [isModalOpen, setIsModalOpen] = useState(
+        (location.state as { openApplyModal?: boolean })?.openApplyModal ?? false
+    );
+    const [loading, setLoading] = useState(true);
 
     // ✅ FIX: Define async function inside useEffect
     useEffect(() => {
@@ -35,7 +38,13 @@ export const MyLeavesPage: React.FC = () => {
 
         loadData();
     }, []);
-
+    useEffect(() => {
+        // Clear the navigation state after consuming it,
+        // so refresh/back doesn't reopen the modal
+        if (location.state?.openApplyModal) {
+            window.history.replaceState({}, document.title);
+        }
+    }, [location.state]);
     const filteredLeaves = filter === 'All'
         ? leaves
         : leaves.filter(l => l.status === filter);

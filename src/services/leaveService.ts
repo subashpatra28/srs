@@ -20,6 +20,7 @@ const createError = (message: string, originalError: unknown): Error => {
 const getErrorMessage = (error: unknown): string => {
     if (axios.isAxiosError(error)) {
         return (
+            error.response?.data?.detail ||     // ✅ FastAPI's standard error field
             error.response?.data?.message ||
             error.response?.data?.error ||
             error.message ||

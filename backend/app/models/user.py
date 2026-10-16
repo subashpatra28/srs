@@ -18,3 +18,4 @@ class User(Base):
     last_login = Column(TIMESTAMP)
     created_at = Column(TIMESTAMP, server_default=func.now())
     updated_at = Column(TIMESTAMP, server_default=func.now(), onupdate=func.now())
+    device_emp_code = Column(String(20), unique=True, nullable=True)

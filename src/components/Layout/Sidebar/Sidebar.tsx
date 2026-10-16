@@ -30,6 +30,7 @@ const menuItems: MenuItem[] = [
             { id: 'my-attendance', label: 'My Attendance', icon: null, path: '/attendance' },
             { id: 'team-attendance', label: 'Team Attendance', icon: null, path: '/attendance/team', roles: ['admin', 'manager'] },
             { id: 'attendance-reports', label: 'Attendance Reports', icon: null, path: '/attendance/reports', roles: ['admin', 'manager'] },
+            { id: 'import-attendance', label: 'Import Report', icon: null, path: '/attendance/import', roles: ['admin', 'manager'] },
         ],
     },
     {
@@ -39,7 +40,7 @@ const menuItems: MenuItem[] = [
         children: [
             { id: 'my-leaves', label: 'My Leaves', icon: null, path: '/leaves' },
             { id: 'leave-approvals', label: 'Leave Approvals', icon: null, path: '/leaves/approvals', roles: ['admin', 'manager'] },
-            { id: 'leave-history', label: 'Leave History', icon: null, path: '/leaves/history', roles: ['admin', 'manager'] },
+            { id: 'leave-history', label: 'Leave History', icon: null, path: '/leaves/approvals', roles: ['admin', 'manager'] },
         ],
     },
     {
@@ -47,10 +48,10 @@ const menuItems: MenuItem[] = [
         label: 'User Management',
         icon: <FiUsers />,
         path: '/users',
-        roles: ['admin'],
+        roles: ['admin', 'manager'],
         children: [
-            { id: 'all-users', label: 'All Users', icon: null, path: '/users', roles: ['admin'] },
-            { id: 'add-user', label: 'Add User', icon: null, path: '/users/add', roles: ['admin'] },
+            { id: 'all-users', label: 'All Users', icon: null, path: '/users', roles: ['admin', 'manager'] },
+            { id: 'add-user', label: 'Add User', icon: null, path: '/users/add', roles: ['admin', 'manager'] },
         ],
     },
     {

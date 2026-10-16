@@ -8,6 +8,10 @@ from app.models.user import User
 from app.models.attendance import Attendance
 from app.models.device import Device
 from app.schemas.attendance_schema import *
+from fastapi import UploadFile, File
+import tempfile, shutil
+from app.services.attendance_import_service import import_monthly_report
+from app.core.dependencies import require_admin
 
 router = APIRouter(prefix="/api/v1/attendance", tags=["Attendance"])
 
@@ -97,7 +101,7 @@ def record_event(payload: CheckEventRequest, db: Session = Depends(get_db)):
 
     if payload.eventType == "IN":
         if not record:
-            late_cutoff = time(9, 0)
+            late_cutoff = time(10, 0)   # ✅ updated from 9:00 to 10:00
             status = "late" if payload.timestamp.time() > late_cutoff else "present"
             record = Attendance(user_id=emp.id, date=att_date, check_in=payload.timestamp,
                                  status=status, device_id=device.device_id)
@@ -116,3 +120,25 @@ def record_event(payload: CheckEventRequest, db: Session = Depends(get_db)):
     device.last_sync = datetime.utcnow()
     db.commit()
     return {"message": "Event processed"}
+@router.post("/import")
+async def import_attendance_report(
+    file: UploadFile = File(...),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    if not file.filename.endswith((".xlsx", ".xls")):
+        raise HTTPException(400, "Only Excel files (.xlsx, .xls) are supported")
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx") as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        tmp_path = tmp.name
+
+    try:
+        result = import_monthly_report(tmp_path, db)
+    except Exception as e:
+        raise HTTPException(500, f"Failed to process file: {str(e)}")
+
+    return {
+        "message": "Import completed",
+        **result
+    }

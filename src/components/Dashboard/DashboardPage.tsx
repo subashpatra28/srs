@@ -97,7 +97,7 @@ const DashboardPage: React.FC = () => {
                 <div className="dashboard-quick-actions">
                     <button
                         className="btn btn-primary"
-                        onClick={() => navigate("/leaves/apply")}
+                        onClick={() => navigate("/leaves", { state: { openApplyModal: true } })}
                     >
                         <FiPlusCircle /> Apply Leave
                     </button>

@@ -4,46 +4,38 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { leaveService } from '../../../services/leaveService';
 import { LeaveRequest } from '../../../types/leaves.types';
 import { StatusBadge } from './components/StatusBadge';
+import { useAuth } from '../../../context/useAuth';   // ✅ NEW
 import './LeaveDetailsPage.css';
 
-// ✅ Helper to extract full error details including cause
 const getFullErrorMessage = (error: unknown): { message: string; details?: string } => {
     if (error instanceof Error) {
         let details = '';
-
-        // ✅ Access the cause property
         if ('cause' in error && error.cause) {
             const cause = error.cause as Error;
             details = cause.message;
         }
-
-        return {
-            message: error.message,
-            details: details || undefined,
-        };
+        return { message: error.message, details: details || undefined };
     }
-
-    return {
-        message: String(error),
-    };
+    return { message: String(error) };
 };
 
 export const LeaveDetailsPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const { user } = useAuth();   // ✅ NEW — current logged-in user
+
     const [leave, setLeave] = useState<LeaveRequest | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<{ message: string; details?: string } | null>(null);
     const [cancelling, setCancelling] = useState(false);
+    const [processing, setProcessing] = useState(false);          // ✅ NEW — approve/reject in progress
+    const [showRejectModal, setShowRejectModal] = useState(false); // ✅ NEW
+    const [rejectReason, setRejectReason] = useState('');          // ✅ NEW
 
     useEffect(() => {
         const fetchLeave = async () => {
-            // ✅ Validate ID parameter
             if (!id || id.trim() === '') {
-                setError({
-                    message: 'Invalid leave ID',
-                    details: 'No leave ID was provided in the URL',
-                });
+                setError({ message: 'Invalid leave ID', details: 'No leave ID was provided in the URL' });
                 setLoading(false);
                 return;
             }
@@ -52,7 +44,6 @@ export const LeaveDetailsPage: React.FC = () => {
             setError(null);
 
             try {
-                // ✅ Use getDetails method
                 const data = await leaveService.getDetails(id);
                 setLeave(data ?? null);
             } catch (err) {
@@ -70,21 +61,15 @@ export const LeaveDetailsPage: React.FC = () => {
 
     const handleCancel = async () => {
         if (!id) return;
-
-        if (!window.confirm('Are you sure you want to cancel this application?')) {
-            return;
-        }
+        if (!window.confirm('Are you sure you want to cancel this application?')) return;
 
         setCancelling(true);
         setError(null);
 
         try {
             await leaveService.cancel(id);
-            // Navigate after successful cancellation
             setTimeout(() => {
-                navigate('/leaves', {
-                    state: { message: 'Leave application cancelled successfully' },
-                });
+                navigate('/leaves', { state: { message: 'Leave application cancelled successfully' } });
             }, 500);
         } catch (err) {
             const errorInfo = getFullErrorMessage(err);
@@ -92,6 +77,56 @@ export const LeaveDetailsPage: React.FC = () => {
             setError(errorInfo);
         } finally {
             setCancelling(false);
+        }
+    };
+
+    // ✅ NEW — Approve handler
+    const handleApprove = async () => {
+        if (!id) return;
+        if (!window.confirm('Approve this leave request?')) return;
+
+        setProcessing(true);
+        setError(null);
+
+        try {
+            const updated = await leaveService.updateStatus(id, 'Approved');
+            setLeave(updated);
+        } catch (err) {
+            const errorInfo = getFullErrorMessage(err);
+            console.error('Error approving leave:', err);
+            setError(errorInfo);
+        } finally {
+            setProcessing(false);
+        }
+    };
+
+    // ✅ NEW — Reject handler (opens modal for reason)
+    const handleRejectClick = () => {
+        setRejectReason('');
+        setShowRejectModal(true);
+    };
+
+    const handleRejectConfirm = async () => {
+        if (!id) return;
+        if (!rejectReason.trim()) {
+            setError({ message: 'Please provide a reason for rejection' });
+            return;
+        }
+
+        setProcessing(true);
+        setError(null);
+
+        try {
+            const updated = await leaveService.updateStatus(id, 'Rejected', rejectReason);
+            setLeave(updated);
+            setShowRejectModal(false);
+            setRejectReason('');
+        } catch (err) {
+            const errorInfo = getFullErrorMessage(err);
+            console.error('Error rejecting leave:', err);
+            setError(errorInfo);
+        } finally {
+            setProcessing(false);
         }
     };
 
@@ -135,6 +170,11 @@ export const LeaveDetailsPage: React.FC = () => {
             </div>
         );
     }
+
+    // ✅ NEW — role-based visibility logic
+    const isOwner = user?.employeeId === leave.employeeId;
+    const isManagerOrAdmin = user?.role === 'Manager' || user?.role === 'Admin';
+    const isPending = leave.status === 'Pending';
 
     return (
         <div className="details-container">
@@ -208,28 +248,92 @@ export const LeaveDetailsPage: React.FC = () => {
                             {leave.rejectionReason && (
                                 <div className="detail-item full-width">
                                     <label>Rejection Reason</label>
-                                    <p className="detail-rejection">
-                                        {leave.rejectionReason}
-                                    </p>
+                                    <p className="detail-rejection">{leave.rejectionReason}</p>
                                 </div>
                             )}
                         </>
                     )}
                 </div>
 
-                {leave.status === 'Pending' && (
+                {/* ✅ UPDATED — role-based action buttons */}
+                {isPending && (
                     <div className="action-buttons">
-                        <button
-                            className="btn-danger"
-                            onClick={handleCancel}
-                            disabled={cancelling}
-                            title="Cancel this leave application"
-                        >
-                            {cancelling ? 'Cancelling...' : '✕ Cancel Application'}
-                        </button>
+                        {isManagerOrAdmin && !isOwner && (
+                            <>
+                                <button
+                                    className="btn-success"
+                                    onClick={handleApprove}
+                                    disabled={processing}
+                                    title="Approve this leave request"
+                                >
+                                    {processing ? 'Processing...' : '✓ Approve'}
+                                </button>
+                                <button
+                                    className="btn-danger"
+                                    onClick={handleRejectClick}
+                                    disabled={processing}
+                                    title="Reject this leave request"
+                                >
+                                    ✕ Reject
+                                </button>
+                            </>
+                        )}
+
+                        {isOwner && (
+                            <button
+                                className="btn-danger"
+                                onClick={handleCancel}
+                                disabled={cancelling}
+                                title="Cancel this leave application"
+                            >
+                                {cancelling ? 'Cancelling...' : '✕ Cancel Application'}
+                            </button>
+                        )}
                     </div>
                 )}
             </div>
+
+            {/* ✅ NEW — Reject reason modal */}
+            {showRejectModal && (
+                <div className="modal-overlay" onClick={() => setShowRejectModal(false)}>
+                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h3>Reject Leave Request</h3>
+                            <button className="modal-close" onClick={() => setShowRejectModal(false)}>✕</button>
+                        </div>
+                        <div className="modal-body">
+                            <label htmlFor="reject-reason">
+                                Reason for Rejection <span className="required">*</span>
+                            </label>
+                            <textarea
+                                id="reject-reason"
+                                value={rejectReason}
+                                onChange={(e) => setRejectReason(e.target.value)}
+                                placeholder="Please provide a clear reason for rejecting this request..."
+                                rows={4}
+                                disabled={processing}
+                                autoFocus
+                            />
+                        </div>
+                        <div className="modal-footer">
+                            <button
+                                className="btn-secondary"
+                                onClick={() => setShowRejectModal(false)}
+                                disabled={processing}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                className="btn-danger"
+                                onClick={handleRejectConfirm}
+                                disabled={processing || !rejectReason.trim()}
+                            >
+                                {processing ? 'Rejecting...' : 'Confirm Reject'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

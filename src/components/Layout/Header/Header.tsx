@@ -10,7 +10,6 @@ import { notificationService } from '../../../services/notificationService';
 import { Notification, NotificationType } from '../../../types/notifications.types';
 import { useAuth } from '../../../context/useAuth';
 import './Header.css';
-import { currentUser as user } from "../../../data/currentUser";
 
 interface HeaderProps {
     toggleSidebar: () => void;
@@ -28,9 +27,8 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
 
     const notifRef = useRef<HTMLDivElement>(null);
     const profileRef = useRef<HTMLDivElement>(null);
-    const { logout } = useAuth();
+    const { user,logout } = useAuth();
     const navigate = useNavigate();
-
     useEffect(() => {
         const loadNotifications = async () => {
             setLoading(true);
@@ -107,7 +105,29 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
         };
         return colors[type] || '#6366f1';
     };
-
+    if (!user) {
+        return (
+            <header className="header">
+                <div className="header-left">
+                    <button className="icon-btn desktop-toggle" onClick={toggleSidebar}>
+                        <FiMenu />
+                    </button>
+                    <button className="icon-btn mobile-toggle" onClick={toggleMobileSidebar}>
+                        <FiMenu />
+                    </button>
+                    <div className="logo-section">
+                        <div className="logo-icon-small">SRS</div>
+                        <span className="app-name">SRS System</span>
+                    </div>
+                </div>
+                <div className="header-right">
+                    <button className="icon-btn theme-toggle" onClick={toggleTheme}>
+                        {theme === 'light' ? <FiMoon /> : <FiSun />}
+                    </button>
+                </div>
+            </header>
+        );
+    }
     return (
         <header className="header">
             <div className="header-left">
@@ -193,7 +213,7 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
                 {/* Profile */}
                 <div className="dropdown-wrapper" ref={profileRef}>
                     <div className="profile-trigger" onClick={() => setShowProfile(!showProfile)}>
-                        <div className="avatar">{user.avatar}</div>
+                        {/* <div className="avatar">{user.avatar}</div> */}
                         <div className="profile-info">
                             <span className="profile-name">{user.name}</span>
                             <span className="profile-role">{user.role}</span>
@@ -204,7 +224,7 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
                     {showProfile && (
                         <div className="dropdown-panel profile-panel">
                             <div className="profile-panel-header">
-                                <div className="avatar large">{user.avatar}</div>
+                                {/* <div className="avatar large">{user.avatar}</div> */}
                                 <div>
                                     <p className="profile-name">{user.name}</p>
                                     <p className="profile-email">{user.email}</p>

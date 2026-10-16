@@ -16,7 +16,6 @@ import MyProfile from './components/Profile/MyProfile';
 import MyAttendancePage from './components/Attendance/MyAttendancePage';
 import TeamAttendancePage from './components/Attendance/TeamAttendancePage';
 import AttendanceReportsPage from './components/Attendance/AttendanceReportsPage';
-import './styles/theme.css';
 import { MyLeavesPage } from './components/Dashboard/Leaves/MyLeavesPage';
 import { LeaveApprovalsPage } from './components/Dashboard/Leaves/LeaveApprovalsPage';
 import { LeaveDetailsPage } from './components/Dashboard/Leaves/LeaveDetailsPage';
@@ -35,6 +34,7 @@ import { NotFoundPage } from './components/Error/NotFoundPage';
 import { ServerErrorPage } from './components/Error/ServerErrorPage';
 import { UnauthorizedPage } from './components/Error/UnauthorizedPage';
 import { NotificationsPage } from './components/Dashboard/Notifications/NotificationsPage';
+import { AttendanceImportPage } from './components/Dashboard/Attendance/AttendanceImportPage';
 
 const App: React.FC = () => {
   return (
@@ -215,6 +215,28 @@ const App: React.FC = () => {
             <ProtectedRoute>
               <DashboardLayout>
                 <NotificationsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/users/add" element={
+            <ProtectedRoute allowedRoles={['admin', 'manager']}>   {/* ✅ added manager */}
+              <DashboardLayout>
+                <AddUserPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+
+          <Route path="/users/edit/:id" element={
+            <ProtectedRoute allowedRoles={['admin', 'manager']}>   {/* ✅ added manager */}
+              <DashboardLayout>
+                <EditUserPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/attendance/import" element={
+            <ProtectedRoute allowedRoles={['admin', 'manager']}>
+              <DashboardLayout>
+                <AttendanceImportPage />
               </DashboardLayout>
             </ProtectedRoute>
           } />

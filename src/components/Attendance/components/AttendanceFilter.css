@@ -69,6 +69,13 @@
 .btn-success {
     background: var(--success-color);
     color: white;
+        border: none;
+            padding: 12px 24px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: var(--transition);
 }
 
 .btn-success:hover {

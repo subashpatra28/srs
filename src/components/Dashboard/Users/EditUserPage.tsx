@@ -21,6 +21,7 @@ export const EditUserPage: React.FC = () => {
         department: '',
         role: 'Employee',
         phone: '',
+            deviceEmpCode: '',
     });
 
     useEffect(() => {
@@ -41,6 +42,7 @@ export const EditUserPage: React.FC = () => {
                         department: user.department || '',   // ✅ guard optional field
                         role: user.role,
                         phone: user.phone || '',
+                        deviceEmpCode: user.deviceEmpCode || '',
                     });
                 }
                 setDepartments(depts);
@@ -208,6 +210,11 @@ export const EditUserPage: React.FC = () => {
                     <div className="form-group">
                         <label>Phone</label>
                         <input type="tel" name="phone" value={formData.phone} onChange={handleChange} />
+                    </div>
+
+                    <div className="form-group">
+                        <label>Attendance Device Code</label>
+                        <input type="text" name="deviceEmpCode" value={formData.deviceEmpCode || ''} onChange={handleChange} placeholder="e.g., 301" />
                     </div>
                 </div>
 

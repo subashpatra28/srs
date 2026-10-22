@@ -14,6 +14,7 @@ export interface User {
     role: UserRole;
     status: UserStatus;
     phone: string;
+    deviceEmpCode?: string;
     createdAt: string;
     lastLogin?: string;
 }
@@ -26,6 +27,7 @@ export interface UserFormData {
     department: string;
     role: UserRole;
     phone: string;
+    deviceEmpCode?: string;
     password?: string;
 }
 

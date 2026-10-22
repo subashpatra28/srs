@@ -8,6 +8,7 @@ export const AttendanceImportPage: React.FC = () => {
     const [uploading, setUploading] = useState(false);
     const [result, setResult] = useState<{
         message: string;
+        usersCreated: number;
         recordsCreated: number;
         recordsUpdated: number;
         skippedNoUserMatch: string[];
@@ -80,6 +81,7 @@ export const AttendanceImportPage: React.FC = () => {
                         <h3>✅ Import Completed — {result.message}</h3>
                         <ul>
                             <li>Period: Month data processed successfully</li>
+                            <li><strong>{result.usersCreated}</strong> employee profiles created</li>
                             <li><strong>{result.recordsCreated}</strong> records created</li>
                             <li><strong>{result.recordsUpdated}</strong> records updated</li>
                             <li><strong>{result.skippedEmptyStatus}</strong> empty cells skipped</li>

@@ -5,6 +5,8 @@ from calendar import monthrange
 from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.attendance import Attendance
+from app.models.leave import LeaveBalance
+from app.core.security import hash_password
 
 STATUS_MAP = {
     "P": "present",
@@ -65,6 +67,36 @@ def compute_working_hours(check_in: time, check_out: time) -> str | None:
     return f"{hrs}h {mins}m"
 
 
+def extract_employee_name(ws, row: int) -> str:
+    """Find the value following 'Emp. Name:' in an employee block header."""
+    for col in range(1, ws.max_column + 1):
+        value = ws.cell(row=row, column=col).value
+        if value and "Emp. Name" in str(value):
+            for name_col in range(col + 1, ws.max_column + 1):
+                name = ws.cell(row=row, column=name_col).value
+                if name and str(name).strip():
+                    return str(name).strip()
+    return "Imported Employee"
+
+
+def extract_employee_code(ws, row: int) -> str | None:
+    """Find the first non-empty cell after the Emp. Code label."""
+    for col in range(1, ws.max_column + 1):
+        value = ws.cell(row=row, column=col).value
+        if value and "Emp. Code" in str(value):
+            for code_col in range(col + 1, ws.max_column + 1):
+                code = ws.cell(row=row, column=code_col).value
+                if code is not None and str(code).strip():
+                    return str(code).strip()
+            return None
+    return None
+
+
+def split_name(full_name: str) -> tuple[str, str]:
+    parts = full_name.split()
+    return (parts[0], " ".join(parts[1:]) or "Employee") if parts else ("Imported", "Employee")
+
+
 def import_monthly_report(file_path: str, db: Session) -> dict:
     wb = openpyxl.load_workbook(file_path, data_only=True)
     ws = wb.active
@@ -76,17 +108,27 @@ def import_monthly_report(file_path: str, db: Session) -> dict:
     updated = 0
     skipped_no_user = []
     skipped_no_status = 0
+    users_created = 0
+    pending_attendance = {}
 
     row = 5  # first employee block starts here
     max_row = ws.max_row
 
     while row <= max_row:
-        emp_code_cell = ws.cell(row=row, column=1).value
-        if emp_code_cell is None or "Emp. Code" not in str(emp_code_cell):
+        emp_code_cell = next(
+            (ws.cell(row=row, column=col).value for col in range(1, ws.max_column + 1)
+             if ws.cell(row=row, column=col).value and "Emp. Code" in str(ws.cell(row=row, column=col).value)),
+            None,
+        )
+        if emp_code_cell is None:
             row += 1
             continue  # keep scanning until we find a valid block start
 
-        emp_code = str(ws.cell(row=row, column=2).value).strip()
+        emp_code = extract_employee_code(ws, row)
+        if not emp_code:
+            row += 4
+            continue
+        emp_name = extract_employee_name(ws, row)
 
         status_row = row + 1
         intime_row = row + 2
@@ -95,9 +137,30 @@ def import_monthly_report(file_path: str, db: Session) -> dict:
         # ✅ Look up the user by device code
         user = db.query(User).filter(User.device_emp_code == emp_code).first()
         if not user:
-            skipped_no_user.append(emp_code)
-            row += 4
-            continue
+            first_name, last_name = split_name(emp_name)
+            employee_id = emp_code
+            email = f"{emp_code}@imported.local"
+            user = db.query(User).filter(User.employee_id == employee_id).first()
+            if not user:
+                user = User(
+                    employee_id=employee_id,
+                    email=email,
+                    password_hash=hash_password("Welcome@123"),
+                    first_name=first_name,
+                    last_name=last_name,
+                    role="Employee",
+                    department="Unassigned",
+                    status="Active",
+                    join_date=date(year, month, 1),
+                    device_emp_code=emp_code,
+                )
+                db.add(user)
+                db.flush()
+                for leave_type, total in [("sick", 10), ("casual", 10), ("annual", 15), ("unpaid", 0)]:
+                    db.add(LeaveBalance(user_id=user.id, leave_type=leave_type, total=total, used=0, year=year))
+                users_created += 1
+            elif not user.device_emp_code:
+                user.device_emp_code = emp_code
 
         for day in range(1, days_in_month + 1):
             col = day + 1  # column B (=2) is Day 1
@@ -121,25 +184,33 @@ def import_monthly_report(file_path: str, db: Session) -> dict:
 
             att_date = date(year, month, day)
             working_hours = compute_working_hours(check_in, check_out)
+            # PostgreSQL columns are timestamps, so combine Excel times with
+            # the report date before persisting them.
+            check_in_timestamp = datetime.combine(att_date, check_in) if check_in else None
+            check_out_timestamp = datetime.combine(att_date, check_out) if check_out else None
 
-            existing = db.query(Attendance).filter(
-                Attendance.user_id == user.id, Attendance.date == att_date
-            ).first()
+            attendance_key = (user.id, att_date)
+            existing = pending_attendance.get(attendance_key)
+            if existing is None:
+                existing = db.query(Attendance).filter(
+                    Attendance.user_id == user.id, Attendance.date == att_date
+                ).first()
 
             if existing:
                 existing.status = mapped_status
-                existing.check_in = check_in
-                existing.check_out = check_out
+                existing.check_in = check_in_timestamp
+                existing.check_out = check_out_timestamp
                 existing.working_hours = working_hours
                 existing.remarks = "Imported from device report"
                 updated += 1
             else:
                 record = Attendance(
                     user_id=user.id, date=att_date, status=mapped_status,
-                    check_in=check_in, check_out=check_out,
+                    check_in=check_in_timestamp, check_out=check_out_timestamp,
                     working_hours=working_hours, remarks="Imported from device report"
                 )
                 db.add(record)
+                pending_attendance[attendance_key] = record
                 created += 1
 
         row += 4  # move to next employee block
@@ -149,6 +220,7 @@ def import_monthly_report(file_path: str, db: Session) -> dict:
     return {
         "month": month,
         "year": year,
+        "usersCreated": users_created,
         "recordsCreated": created,
         "recordsUpdated": updated,
         "skippedNoUserMatch": skipped_no_user,

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date
 from app.core.database import get_db
-from app.core.dependencies import require_admin, get_current_user, require_manager_or_admin
+from app.core.dependencies import require_admin, get_current_user
 from app.core.security import hash_password
 from app.models.user import User
 from app.models.attendance import Attendance
@@ -19,6 +19,7 @@ def to_user_out(u: User) -> UserOut:
         id=str(u.id), employeeId=u.employee_id, email=u.email,
         firstName=u.first_name, lastName=u.last_name, department=u.department,
         role=u.role, status=u.status, phone=u.phone,
+        deviceEmpCode=u.device_emp_code,
         createdAt=u.created_at.isoformat(),
         lastLogin=u.last_login.isoformat() if u.last_login else None
     )
@@ -38,17 +39,20 @@ def list_users(
     return [to_user_out(u) for u in q.all()]
 
 @router.post("", response_model=UserOut)
-def create_user(payload: UserFormData, current_user: User = Depends(require_manager_or_admin), db: Session = Depends(get_db)):
+def create_user(payload: UserFormData, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(400, "Email already exists")
     if db.query(User).filter(User.employee_id == payload.employeeId).first():
         raise HTTPException(400, "Employee ID already exists")
+    if payload.deviceEmpCode and db.query(User).filter(User.device_emp_code == payload.deviceEmpCode).first():
+        raise HTTPException(400, "Device employee code already exists")
 
     user = User(
         employee_id=payload.employeeId, email=payload.email,
         password_hash=hash_password(payload.password or "Welcome@123"),
         first_name=payload.firstName, last_name=payload.lastName,
         department=payload.department, role=payload.role, phone=payload.phone,
+        device_emp_code=payload.deviceEmpCode,
         status="Active", join_date=date.today()
     )
     db.add(user)
@@ -63,7 +67,7 @@ def create_user(payload: UserFormData, current_user: User = Depends(require_mana
 
 
 @router.put("/{user_id}", response_model=UserOut)
-def update_user(user_id: int, payload: UserFormData, current_user: User = Depends(require_manager_or_admin), db: Session = Depends(get_db)):
+def update_user(user_id: int, payload: UserFormData, current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
     user = db.query(User).get(user_id)
     if not user:
         raise HTTPException(404, "User not found")
@@ -72,6 +76,9 @@ def update_user(user_id: int, payload: UserFormData, current_user: User = Depend
     user.department = payload.department
     user.role = payload.role
     user.phone = payload.phone
+    if payload.deviceEmpCode and db.query(User).filter(User.device_emp_code == payload.deviceEmpCode, User.id != user_id).first():
+        raise HTTPException(400, "Device employee code already exists")
+    user.device_emp_code = payload.deviceEmpCode
     if payload.password:
         user.password_hash = hash_password(payload.password)
     db.commit()

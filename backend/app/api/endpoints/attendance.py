@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date, time, datetime
 from app.core.database import get_db
-from app.core.dependencies import get_current_user, require_manager_or_admin
+from app.core.dependencies import get_current_user
 from app.models.user import User
 from app.models.attendance import Attendance
 from app.models.device import Device
@@ -42,7 +42,7 @@ def my_attendance(
 def team_attendance(
     fromDate: Optional[date] = None, toDate: Optional[date] = None,
     employeeId: Optional[str] = None, departmentId: Optional[str] = None,
-    manager: User = Depends(require_manager_or_admin), db: Session = Depends(get_db)
+    manager: User = Depends(require_admin), db: Session = Depends(get_db)
 ):
     q = db.query(Attendance, User).join(User, Attendance.user_id == User.id)
     if manager.role == "Manager":
@@ -60,7 +60,7 @@ def team_attendance(
 def attendance_reports(
     fromDate: date, toDate: date,
     employeeId: Optional[str] = None,
-    manager: User = Depends(require_manager_or_admin), db: Session = Depends(get_db)
+    manager: User = Depends(require_admin), db: Session = Depends(get_db)
 ):
     q = db.query(Attendance, User).join(User, Attendance.user_id == User.id)\
         .filter(Attendance.date >= fromDate, Attendance.date <= toDate)
@@ -79,8 +79,20 @@ def attendance_reports(
         totalDays=total, presentDays=present, absentDays=absent,
         lateDays=late, halfDays=half, leaveDays=leave, averageHours="7h 45m"
     )
-    chart = [ChartPoint(name=k, value=v, color=STATUS_COLORS[k]) for k,v in
-             {"Present":present,"Absent":absent,"Late":late,"Half Day":half,"On Leave":leave}.items()]
+    chart = [
+    ChartPoint(
+        name=k,
+        value=v,
+        color=STATUS_COLORS[k.lower().replace(" ", "-")]
+    )
+    for k, v in {
+        "Present": present,
+        "Absent": absent,
+        "Late": late,
+        "Half Day": half,
+        "On Leave": leave,
+    }.items()
+]
 
     return ReportDataOut(summary=summary, chartData=chart, records=[record_to_out(a,u) for a,u in rows])
 

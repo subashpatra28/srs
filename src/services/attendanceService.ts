@@ -19,6 +19,7 @@ export const attendanceService = {
     },
     importReport: async (file: File): Promise<{
         message: string;
+        usersCreated: number;
         recordsCreated: number;
         recordsUpdated: number;
         skippedNoUserMatch: string[];

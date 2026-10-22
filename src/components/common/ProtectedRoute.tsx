@@ -33,7 +33,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles 
     }
 
     // FIXED: Now allowedRoles and user are defined
-    if (allowedRoles && user && !allowedRoles.includes(user.role)) {
+    if (allowedRoles && user && !allowedRoles.some((role) => role.toLowerCase() === user.role.toLowerCase())) {
         return <Navigate to="/dashboard" replace />;
     }
 

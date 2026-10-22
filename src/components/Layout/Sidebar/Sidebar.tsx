@@ -30,7 +30,7 @@ const menuItems: MenuItem[] = [
             { id: 'my-attendance', label: 'My Attendance', icon: null, path: '/attendance' },
             { id: 'team-attendance', label: 'Team Attendance', icon: null, path: '/attendance/team', roles: ['admin', 'manager'] },
             { id: 'attendance-reports', label: 'Attendance Reports', icon: null, path: '/attendance/reports', roles: ['admin', 'manager'] },
-            { id: 'import-attendance', label: 'Import Report', icon: null, path: '/attendance/import', roles: ['admin', 'manager'] },
+            { id: 'import-attendance', label: 'Import Report', icon: null, path: '/attendance/import', roles: ['admin'] },
         ],
     },
     {
@@ -48,10 +48,10 @@ const menuItems: MenuItem[] = [
         label: 'User Management',
         icon: <FiUsers />,
         path: '/users',
-        roles: ['admin', 'manager'],
+        roles: ['admin'],
         children: [
-            { id: 'all-users', label: 'All Users', icon: null, path: '/users', roles: ['admin', 'manager'] },
-            { id: 'add-user', label: 'Add User', icon: null, path: '/users/add', roles: ['admin', 'manager'] },
+            { id: 'all-users', label: 'All Users', icon: null, path: '/users', roles: ['admin'] },
+            { id: 'add-user', label: 'Add User', icon: null, path: '/users/add', roles: ['admin'] },
         ],
     },
     {
@@ -69,9 +69,9 @@ const menuItems: MenuItem[] = [
         id: 'reports-analytics',
         label: 'Reports & Analytics',
         icon: <FiBarChart2 />,
-        roles: ['admin', 'manager'],
+        roles: ['admin'],
         children: [
-            { id: 'reports-dashboard', label: 'Reports Dashboard', icon: null, path: '/reports', roles: ['admin', 'manager'] },
+            { id: 'reports-dashboard', label: 'Reports Dashboard', icon: null, path: '/reports', roles: ['admin'] },
             { id: 'department-analytics', label: 'Department Analytics', icon: null, path: '/reports/departments', roles: ['admin'] },
         ],
     },
@@ -99,18 +99,19 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
     // ✅ Compute filtered menu items (pure computation)
     const filteredMenuItems = useMemo(() => {
         const filterMenuItems = (items: MenuItem[]): MenuItem[] => {
-            return items.filter((item) => {
-                if (item.roles && !item.roles.includes(user?.role || '')) {
-                    return false;
+            return items.reduce<MenuItem[]>((visible, item) => {
+                if (item.roles && !item.roles.some((role) => role.toLowerCase() === (user?.role || '').toLowerCase())) {
+                    return visible;
                 }
-                if (item.children) {
-                    item.children = filterMenuItems(item.children);
-                    if (item.children.length === 0) {
-                        return false;
-                    }
+
+                const children = item.children ? filterMenuItems(item.children) : undefined;
+                if (item.children && children?.length === 0 && !item.path) {
+                    return visible;
                 }
-                return true;
-            });
+
+                visible.push({ ...item, ...(children ? { children } : {}) });
+                return visible;
+            }, []);
         };
         return filterMenuItems(menuItems);
     }, [user?.role]);
@@ -138,7 +139,10 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
     }, [location.pathname, filteredMenuItems]);
 
     // ✅ Use auto-expanded menu OR user-controlled expanded menu
-    const effectiveExpandedMenu = autoExpandedMenu || expandedMenu;
+    // A manual selection must be allowed to override the route-derived menu.
+    // Otherwise the currently active submenu remains forced open and other
+    // parent menus cannot be opened until navigation completes.
+    const effectiveExpandedMenu = expandedMenu ?? autoExpandedMenu;
 
     const handleNavigation = (path?: string) => {
         if (path) {
@@ -217,6 +221,7 @@ const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile }: Sid
                                             key={child.id}
                                             className={`submenu-item ${activeItem === child.id ? 'active' : ''}`}
                                             onClick={() => {
+                                                setExpandedMenu(null);
                                                 handleNavigation(child.path);
                                                 closeMobile();
                                             }}

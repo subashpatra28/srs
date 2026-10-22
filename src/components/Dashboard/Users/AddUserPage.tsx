@@ -20,6 +20,7 @@ export const AddUserPage: React.FC = () => {
         role: 'Employee',
         phone: '',
         password: '',
+        deviceEmpCode: '',
     });
 
     useEffect(() => {
@@ -169,6 +170,11 @@ export const AddUserPage: React.FC = () => {
                             onChange={handleChange}
                             placeholder="+1 234 567 8901"
                         />
+                    </div>
+
+                    <div className="form-group">
+                        <label>Attendance Device Code</label>
+                        <input type="text" name="deviceEmpCode" value={formData.deviceEmpCode || ''} onChange={handleChange} placeholder="e.g., 301" />
                     </div>
 
                     <div className="form-group">

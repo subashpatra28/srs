@@ -70,7 +70,7 @@ const App: React.FC = () => {
           } />
 
           <Route path="/attendance/team" element={
-            <ProtectedRoute allowedRoles={['admin', 'manager']}>
+          <ProtectedRoute allowedRoles={['admin']}>
               <DashboardLayout>
                 <TeamAttendancePage />
               </DashboardLayout>
@@ -78,7 +78,7 @@ const App: React.FC = () => {
           } />
 
           <Route path="/attendance/reports" element={
-            <ProtectedRoute allowedRoles={['admin', 'manager']}>
+          <ProtectedRoute allowedRoles={['admin']}>
               <DashboardLayout>
                 <AttendanceReportsPage />
               </DashboardLayout>
@@ -151,7 +151,7 @@ const App: React.FC = () => {
           } />
 
           <Route path="/users/:id" element={
-            <ProtectedRoute allowedRoles={['admin', 'manager']}>
+          <ProtectedRoute allowedRoles={['admin']}>
               <DashboardLayout>
                 <UserDetailsPage />
               </DashboardLayout>
@@ -181,7 +181,7 @@ const App: React.FC = () => {
             </ProtectedRoute>
           } />
           <Route path="/reports" element={
-            <ProtectedRoute allowedRoles={['admin', 'manager']}>
+            <ProtectedRoute allowedRoles={['admin']}>
               <DashboardLayout>
                 <ReportsDashboardPage />
               </DashboardLayout>
@@ -218,23 +218,8 @@ const App: React.FC = () => {
               </DashboardLayout>
             </ProtectedRoute>
           } />
-          <Route path="/users/add" element={
-            <ProtectedRoute allowedRoles={['admin', 'manager']}>   {/* ✅ added manager */}
-              <DashboardLayout>
-                <AddUserPage />
-              </DashboardLayout>
-            </ProtectedRoute>
-          } />
-
-          <Route path="/users/edit/:id" element={
-            <ProtectedRoute allowedRoles={['admin', 'manager']}>   {/* ✅ added manager */}
-              <DashboardLayout>
-                <EditUserPage />
-              </DashboardLayout>
-            </ProtectedRoute>
-          } />
           <Route path="/attendance/import" element={
-            <ProtectedRoute allowedRoles={['admin', 'manager']}>
+            <ProtectedRoute allowedRoles={['admin']}>
               <DashboardLayout>
                 <AttendanceImportPage />
               </DashboardLayout>

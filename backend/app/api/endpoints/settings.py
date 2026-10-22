@@ -1,5 +1,8 @@
 # app/api/endpoints/settings.py
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import StreamingResponse
+import csv
+import io
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import require_admin
@@ -49,3 +52,31 @@ def audit_logs(admin: User = Depends(require_admin), db: Session = Depends(get_d
     return [AuditLogOut(id=str(l.id), timestamp=l.created_at.isoformat(), userId=str(l.user_id or ""),
             userName=l.user_name or "System", userRole=l.user_role or "", action=l.action,
             tableAffected=l.table_affected, details=l.details or {}, ipAddress=l.ip_address or "") for l in logs]
+
+@router.get("/audit-logs/actions", response_model=list[str])
+def audit_actions(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return [row[0] for row in db.query(AuditLog.action).filter(AuditLog.action.isnot(None)).distinct().order_by(AuditLog.action).all()]
+
+@router.get("/audit-logs/users", response_model=list[str])
+def audit_users(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return [row[0] for row in db.query(AuditLog.user_name).filter(AuditLog.user_name.isnot(None)).distinct().order_by(AuditLog.user_name).all()]
+
+@router.get("/audit-logs/export")
+def export_audit_logs(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["timestamp", "user", "role", "action", "table", "ip_address"])
+    for log in db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(200).all():
+        writer.writerow([log.created_at.isoformat(), log.user_name or "System", log.user_role or "", log.action, log.table_affected, log.ip_address or ""])
+    output.seek(0)
+    return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=audit-logs.csv"})
+
+@router.get("/timezones", response_model=list[dict[str, str]])
+def list_timezones(admin: User = Depends(require_admin)):
+    return [
+        {"value": "Asia/Calcutta", "label": "India Standard Time (Asia/Calcutta)"},
+        {"value": "UTC", "label": "Coordinated Universal Time (UTC)"},
+        {"value": "America/New_York", "label": "Eastern Time (America/New_York)"},
+        {"value": "Europe/London", "label": "United Kingdom Time (Europe/London)"},
+        {"value": "Asia/Singapore", "label": "Singapore Time (Asia/Singapore)"},
+    ]

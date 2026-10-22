@@ -23,6 +23,10 @@ def to_out(d: Device) -> DeviceOut:
 def list_devices(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     return [to_out(d) for d in db.query(Device).all()]
 
+@router.get("/locations", response_model=list[str])
+def list_locations(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return [row[0] for row in db.query(Device.location).filter(Device.location.isnot(None), Device.location != "").distinct().order_by(Device.location).all()]
+
 @router.post("", response_model=DeviceOut)
 def register_device(payload: DeviceFormData, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     if db.query(Device).filter(Device.device_id == payload.deviceId).first():

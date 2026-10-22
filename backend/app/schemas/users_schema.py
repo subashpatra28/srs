@@ -11,6 +11,7 @@ class UserOut(BaseModel):
     role: str
     status: str
     phone: Optional[str]
+    deviceEmpCode: Optional[str] = None
     createdAt: str
     lastLogin: Optional[str] = None
 
@@ -22,6 +23,7 @@ class UserFormData(BaseModel):
     department: str
     role: str
     phone: str
+    deviceEmpCode: Optional[str] = None
     password: Optional[str] = None
 
 class UserSummary(BaseModel):

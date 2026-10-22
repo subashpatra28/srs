@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from datetime import date
 from app.core.database import get_db
-from app.core.dependencies import require_manager_or_admin
+from app.core.dependencies import require_admin
 from app.models.user import User
 from app.models.attendance import Attendance
 from app.models.leave import LeaveApplication
@@ -11,7 +11,7 @@ from app.schemas.reports_schema import *
 router = APIRouter(prefix="/api/v1/reports", tags=["Reports"])
 
 @router.get("/attendance-summary", response_model=AttendanceSummaryOut)
-def attendance_summary(manager: User = Depends(require_manager_or_admin), db: Session = Depends(get_db)):
+def attendance_summary(manager: User = Depends(require_admin), db: Session = Depends(get_db)):
     today = date.today()
     total_employees = db.query(User).filter(User.status == "Active").count()
     today_records = db.query(Attendance).filter(Attendance.date == today).all()
@@ -27,7 +27,7 @@ def attendance_summary(manager: User = Depends(require_manager_or_admin), db: Se
         absentToday=absent, lateToday=late, attendanceRate=rate, onLeave=leave)
 
 @router.get("/departments", response_model=list[DepartmentStatsOut])
-def department_stats(manager: User = Depends(require_manager_or_admin), db: Session = Depends(get_db)):
+def department_stats(manager: User = Depends(require_admin), db: Session = Depends(get_db)):
     departments = [d[0] for d in db.query(User.department).distinct().all() if d[0]]
     results = []
     today = date.today()
@@ -45,7 +45,7 @@ def department_stats(manager: User = Depends(require_manager_or_admin), db: Sess
     return results
 
 @router.get("/leave-report", response_model=LeaveReportOut)
-def leave_report(manager: User = Depends(require_manager_or_admin), db: Session = Depends(get_db)):
+def leave_report(manager: User = Depends(require_admin), db: Session = Depends(get_db)):
     all_leaves = db.query(LeaveApplication).all()
     by_type = {"sick":0,"casual":0,"annual":0,"unpaid":0}
     for l in all_leaves:
@@ -61,7 +61,7 @@ def leave_report(manager: User = Depends(require_manager_or_admin), db: Session 
     )
 
 @router.get("/export")
-def export_report(format: str = "csv", manager: User = Depends(require_manager_or_admin), db: Session = Depends(get_db)):
+def export_report(format: str = "csv", manager: User = Depends(require_admin), db: Session = Depends(get_db)):
     import pandas as pd
     from fastapi.responses import StreamingResponse
     import io

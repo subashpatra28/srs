@@ -17,3 +17,15 @@ class NotificationSummaryOut(BaseModel):
     total: int
     unread: int
     byType: Dict[str, int]
+
+
+class NotificationPreferenceOut(BaseModel):
+    leaveEnabled: bool
+    attendanceEnabled: bool
+    systemEnabled: bool
+
+
+class NotificationPreferenceRequest(BaseModel):
+    leaveEnabled: bool = True
+    attendanceEnabled: bool = True
+    systemEnabled: bool = True

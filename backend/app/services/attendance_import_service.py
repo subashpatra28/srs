@@ -7,6 +7,7 @@ from app.models.user import User
 from app.models.attendance import Attendance
 from app.models.leave import LeaveBalance
 from app.core.security import hash_password
+from app.services.attendance_rules import classify_check_in, early_departure_minutes, overtime_minutes
 
 STATUS_MAP = {
     "P": "present",
@@ -16,9 +17,6 @@ STATUS_MAP = {
     "½P": "half-day",
     "HD": "half-day",   # some exports use HD instead of ½P
 }
-
-LATE_CUTOFF = time(9, 0)  # adjust to match your system settings
-
 
 def parse_month_year(ws) -> tuple[int, int]:
     """
@@ -108,6 +106,9 @@ def import_monthly_report(file_path: str, db: Session) -> dict:
     updated = 0
     skipped_no_user = []
     skipped_no_status = 0
+    skipped_unknown_status = []
+    invalid_time_values = []
+    overtime_records = 0
     users_created = 0
     pending_attendance = {}
 
@@ -173,21 +174,35 @@ def import_monthly_report(file_path: str, db: Session) -> dict:
             status_code = str(status_raw).strip()
             mapped_status = STATUS_MAP.get(status_code)
             if not mapped_status:
+                skipped_unknown_status.append({"employeeId": emp_code, "day": day, "value": status_code})
+            if not mapped_status:
                 continue  # unknown code — skip rather than guess
 
             check_in = normalize_time(ws.cell(row=intime_row, column=col).value)
             check_out = normalize_time(ws.cell(row=outtime_row, column=col).value)
 
-            # Auto-detect "late" if present but checked in after cutoff
-            if mapped_status == "present" and check_in and check_in > LATE_CUTOFF:
-                mapped_status = "late"
+            if ws.cell(row=intime_row, column=col).value and not check_in:
+                invalid_time_values.append({"employeeId": emp_code, "day": day, "field": "checkIn"})
+            if ws.cell(row=outtime_row, column=col).value and not check_out:
+                invalid_time_values.append({"employeeId": emp_code, "day": day, "field": "checkOut"})
 
             att_date = date(year, month, day)
+            if mapped_status == "present" and check_in:
+                mapped_status = classify_check_in(datetime.combine(att_date, check_in))
             working_hours = compute_working_hours(check_in, check_out)
             # PostgreSQL columns are timestamps, so combine Excel times with
             # the report date before persisting them.
             check_in_timestamp = datetime.combine(att_date, check_in) if check_in else None
             check_out_timestamp = datetime.combine(att_date, check_out) if check_out else None
+            remarks = "Imported from device report"
+            if check_in_timestamp and check_out_timestamp:
+                extra_minutes = overtime_minutes(check_in_timestamp, check_out_timestamp)
+                if extra_minutes:
+                    overtime_records += 1
+                    remarks += f"; overtime {extra_minutes // 60}h {extra_minutes % 60}m"
+                early_minutes = early_departure_minutes(check_out_timestamp)
+                if early_minutes:
+                    remarks += f"; early departure {early_minutes // 60}h {early_minutes % 60}m"
 
             attendance_key = (user.id, att_date)
             existing = pending_attendance.get(attendance_key)
@@ -201,13 +216,13 @@ def import_monthly_report(file_path: str, db: Session) -> dict:
                 existing.check_in = check_in_timestamp
                 existing.check_out = check_out_timestamp
                 existing.working_hours = working_hours
-                existing.remarks = "Imported from device report"
+                existing.remarks = remarks
                 updated += 1
             else:
                 record = Attendance(
                     user_id=user.id, date=att_date, status=mapped_status,
                     check_in=check_in_timestamp, check_out=check_out_timestamp,
-                    working_hours=working_hours, remarks="Imported from device report"
+                    working_hours=working_hours, remarks=remarks
                 )
                 db.add(record)
                 pending_attendance[attendance_key] = record
@@ -225,4 +240,7 @@ def import_monthly_report(file_path: str, db: Session) -> dict:
         "recordsUpdated": updated,
         "skippedNoUserMatch": skipped_no_user,
         "skippedEmptyStatus": skipped_no_status,
+        "skippedUnknownStatus": skipped_unknown_status,
+        "invalidTimeValues": invalid_time_values,
+        "overtimeRecords": overtime_records,
     }

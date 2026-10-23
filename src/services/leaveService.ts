@@ -1,6 +1,6 @@
 // src/services/leaveService.ts
 import axios from "axios";
-import type { LeaveRequest, LeaveBalance, LeaveType } from '../types/leaves.types';
+import type { LeaveRequest, LeaveBalance, LeaveType, LeaveTypeOption } from '../types/leaves.types';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL;
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
@@ -34,6 +34,10 @@ const getErrorMessage = (error: unknown): string => {
 };
 
 export const leaveService = {
+    getTypes: async (): Promise<LeaveTypeOption[]> => {
+        const res = await axios.get(`${API_BASE}/leaves/types`, { headers: authHeader() });
+        return res.data;
+    },
     getBalance: async (): Promise<LeaveBalance[]> => {
         try {
             const res = await axios.get(`${API_BASE}/leaves/balance`, {
@@ -66,6 +70,7 @@ export const leaveService = {
         startDate: string;
         endDate: string;
         reason: string;
+        duration?: 'full_day' | 'half_day';
     }): Promise<LeaveRequest> => {
         try {
             // ✅ Validate data before sending

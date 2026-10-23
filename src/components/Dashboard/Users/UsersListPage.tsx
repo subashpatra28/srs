@@ -15,6 +15,9 @@ export const UsersListPage: React.FC = () => {
         search: '',
     });
     const [departments, setDepartments] = useState<string[]>([]);
+    const [importing, setImporting] = useState(false);
+    const [importResult, setImportResult] = useState<{ created: number; temporaryPasswordsGenerated: number; errors: Array<{ row: number; error: string }> } | null>(null);
+    const [importError, setImportError] = useState('');
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -66,14 +69,45 @@ export const UsersListPage: React.FC = () => {
         }
     };
 
+    const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const selected = event.target.files?.[0];
+        if (!selected) return;
+        setImporting(true);
+        setImportError('');
+        setImportResult(null);
+        try {
+            const result = await userServices.importCsv(selected);
+            setImportResult(result);
+            const refreshed = await userServices.list();
+            setUsers(refreshed);
+        } catch (error) {
+            setImportError(error instanceof Error ? error.message : 'User import failed');
+        } finally {
+            setImporting(false);
+            event.target.value = '';
+        }
+    };
+
     return (
         <div className="users-list-container">
             <div className="page-header">
                 <h2>User Management</h2>
-                <button className="btn-primary" onClick={() => navigate('/users/add')}>
-                    + Add New User
-                </button>
+                <div className="user-actions">
+                    <label className="btn-secondary import-users-button">
+                        {importing ? 'Importing...' : 'Import CSV'}
+                        <input type="file" accept=".csv" onChange={handleImport} disabled={importing} />
+                    </label>
+                    <button className="btn-primary" onClick={() => navigate('/users/add')}>+ Add New User</button>
+                </div>
             </div>
+
+            {importError && <div className="import-feedback import-error" role="alert">{importError}</div>}
+            {importResult && (
+                <div className="import-feedback">
+                    Imported {importResult.created} user(s); generated {importResult.temporaryPasswordsGenerated} temporary password(s).
+                    {importResult.errors.length > 0 && <span> {importResult.errors.length} row(s) need review.</span>}
+                </div>
+            )}
 
             <div className="filters-section">
                 <div className="search-bar">
@@ -124,7 +158,7 @@ export const UsersListPage: React.FC = () => {
             </div>
 
             {loading ? (
-                <div className="loading-state">Loading users...</div>
+                <div className="loading-state" role="status" aria-live="polite">Loading users...</div>
             ) : (
                 <div className="table-container">
                     <table>
@@ -189,7 +223,7 @@ export const UsersListPage: React.FC = () => {
                             ) : (
                                 <tr>
                                     <td colSpan={7} style={{ textAlign: 'center', padding: '40px' }}>
-                                        No users found
+                                        <span role="status">No users found</span>
                                     </td>
                                 </tr>
                             )}

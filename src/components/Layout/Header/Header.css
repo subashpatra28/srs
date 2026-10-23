@@ -292,6 +292,10 @@
 
 /* Profile */
 .profile-trigger {
+    border: 0;
+    font: inherit;
+    color: inherit;
+    background: transparent;
     display: flex;
     align-items: center;
     gap: 10px;

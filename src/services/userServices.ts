@@ -209,6 +209,18 @@ export const userServices = {
         const res = await axios.put(`${API_BASE}/users/${id}`, data, { headers: authHeader() });
         return res.data;
     },
+    assignManager: async (id: string, managerId: number | null): Promise<User> => {
+        const res = await axios.put(`${API_BASE}/users/${id}/manager`, { managerId }, { headers: authHeader() });
+        return res.data;
+    },
+    importCsv: async (file: File): Promise<{ created: number; temporaryPasswordsGenerated: number; errors: Array<{ row: number; error: string }> }> => {
+        const formData = new FormData();
+        formData.append('file', file);
+        const res = await axios.post(`${API_BASE}/users/import`, formData, {
+            headers: { ...authHeader(), 'Content-Type': 'multipart/form-data' },
+        });
+        return res.data;
+    },
     toggleStatus: async (id: string): Promise<User> => {
         const res = await axios.put(`${API_BASE}/users/${id}/toggle-status`, null, { headers: authHeader() });
         return res.data;
@@ -230,6 +242,18 @@ export const userServices = {
         const res = await axios.get(`${API_BASE}/departments`, { headers: authHeader() });
         // assuming backend returns [{id, name}, ...] — adjust if it returns plain strings
         return res.data.map((d: { name: string }) => d.name);
+    },
+    createDepartment: async (name: string): Promise<{ id: number; name: string }> => {
+        const res = await axios.post(`${API_BASE}/departments`, { name }, { headers: authHeader() });
+        return res.data;
+    },
+    updateDepartment: async (id: number, name: string): Promise<{ id: number; name: string }> => {
+        const res = await axios.put(`${API_BASE}/departments/${id}`, { name }, { headers: authHeader() });
+        return res.data;
+    },
+    deleteDepartment: async (id: number): Promise<{ message: string }> => {
+        const res = await axios.delete(`${API_BASE}/departments/${id}`, { headers: authHeader() });
+        return res.data;
     },
     initializeLeaveBalance: async (id: string): Promise<{ message: string }> => {
         const res = await axios.post(`${API_BASE}/users/${id}/initialize-leave-balance`, null, { headers: authHeader() });

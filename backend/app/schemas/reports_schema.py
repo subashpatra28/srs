@@ -25,3 +25,21 @@ class LeaveReportOut(BaseModel):
     rejectedRequests: int
     totalLeaveDays: int
     byType: Dict[str, int]
+
+
+class ChartDataOut(BaseModel):
+    label: str
+    value: float
+    color: str | None = None
+
+
+class EmployeeReportOut(BaseModel):
+    employeeId: str
+    employeeName: str
+    department: str | None
+    totalWorkingDays: int
+    presentDays: int
+    absentDays: int
+    lateDays: int
+    leaveDays: float
+    attendanceRate: float

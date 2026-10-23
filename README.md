@@ -1,75 +1,56 @@
-# React + TypeScript + Vite
+# SRS — Staff Resource System
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+SRS is an employee-management application for attendance, leave, users, devices, notifications, reporting, and administration. It has a React/TypeScript/Vite frontend and a FastAPI/SQLAlchemy backend.
 
-Currently, two official plugins are available:
+The complete system documentation is in [docs/PROJECT_DOCUMENTATION.md](docs/PROJECT_DOCUMENTATION.md).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Quick start
 
-## React Compiler
+### Frontend
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+The frontend reads `VITE_API_BASE_URL`, for example `http://localhost:8000/api/v1`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+### Backend
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
 ```
+
+Create `backend/.env` with `SECRET_KEY`, `DATABASE_URL`, and `CORS_ORIGINS` before starting the API.
+
+Use `.env.example` and `backend/.env.example` as configuration templates. Never commit populated `.env` files or secrets.
+
+Health check: `GET http://localhost:8000/api/health`; it verifies database connectivity and returns an `X-Request-ID` for tracing.
+
+## Checks
+
+```powershell
+npm run build
+npm run lint
+```
+
+## Docker
+
+Create a root `.env` containing at least `SECRET_KEY`, then start the complete stack:
+
+```powershell
+docker compose up --build
+```
+
+The frontend is available at `http://localhost:8080`, the API at `http://localhost:8000`, and PostgreSQL is persisted in the `srs-postgres` volume. Change the default database password before using this outside local development.
+
+For a PostgreSQL backup, set `PGHOST`, `PGDATABASE`, and `PGUSER`, then run `./scripts/backup-postgres.ps1 -Destination .\backups -RetentionDays 30`. Validate recovery with `./scripts/restore-drill.ps1 -BackupPath .\backups\srs-...dump -RestoreDatabase srs_restore_drill` against a disposable database. Backups should be encrypted and stored outside the application host in production.
+
+On Windows, schedule the retention-aware backup explicitly with `./scripts/register-backup-task.ps1 -Destination C:\SRSBackups -Time 02:00 -RetentionDays 30`. The scheduled task uses the PostgreSQL environment variables available to its execution account; store credentials through PostgreSQL’s credential mechanisms rather than in the script.
+
+Run due report schedules with `cd backend; .\.venv\Scripts\python.exe scripts\run_scheduled_reports.py`. Schedule that command through cron, Task Scheduler, or a container worker. It sends a provider-backed summary email and advances each schedule’s next-run timestamp.

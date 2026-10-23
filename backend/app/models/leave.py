@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Integer, String, Date, TIMESTAMP, Text, ForeignKey, func, UniqueConstraint, Computed
+from sqlalchemy import Boolean, Column, Integer, Numeric, String, Date, TIMESTAMP, Text, ForeignKey, func, UniqueConstraint, Computed
 from app.core.database import Base
 
 class LeaveBalance(Base):
@@ -6,8 +6,8 @@ class LeaveBalance(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     leave_type = Column(String(20), nullable=False)
-    total = Column(Integer, default=0)
-    used = Column(Integer, default=0)
+    total = Column(Numeric(6, 2), default=0)
+    used = Column(Numeric(6, 2), default=0)
     year = Column(Integer, nullable=False)
     __table_args__ = (UniqueConstraint("user_id","leave_type","year"),)
 
@@ -23,7 +23,7 @@ class LeaveApplication(Base):
     leave_type = Column(String(20), nullable=False)
     start_date = Column(Date, nullable=False)
     end_date = Column(Date, nullable=False)
-    days = Column(Integer, nullable=False)
+    days = Column(Numeric(6, 2), nullable=False)
     reason = Column(Text, nullable=False)
     status = Column(String(20), default="Pending")
     approver_id = Column(Integer, ForeignKey("users.id"))

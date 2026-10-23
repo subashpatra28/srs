@@ -1,7 +1,7 @@
 // src/components/Dashboard/Leaves/ApplyLeaveModal.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { leaveService } from '../../../services/leaveService';
-import { LeaveType } from '../../../types/leaves.types';
+import { LeaveType, LeaveTypeOption } from '../../../types/leaves.types';
 import './ApplyLeaveModal.css';
 
 interface Props {
@@ -15,8 +15,22 @@ export const ApplyLeaveModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [reason, setReason] = useState('');
+    const [duration, setDuration] = useState<'full_day' | 'half_day'>('full_day');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [leaveTypes, setLeaveTypes] = useState<LeaveTypeOption[]>([]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        leaveService.getTypes()
+            .then((types) => {
+                setLeaveTypes(types);
+                if (types.length > 0 && !types.some((item) => item.code === type)) {
+                    setType(types[0].code);
+                }
+            })
+            .catch(() => setError('Unable to load leave types'));
+    }, [isOpen, type]);
 
     const calculateDays = () => {
         if (!startDate || !endDate) return 0;
@@ -24,7 +38,7 @@ export const ApplyLeaveModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
         const end = new Date(endDate);
         const diffTime = Math.abs(end.getTime() - start.getTime());
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-        return diffDays > 0 ? diffDays : 0;
+        return diffDays > 0 ? diffDays * (duration === 'half_day' ? 0.5 : 1) : 0;
     };
 
     const days = calculateDays();
@@ -45,7 +59,7 @@ export const ApplyLeaveModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
 
         setLoading(true);
         try {
-            await leaveService.apply({ type, startDate, endDate, reason });   // ✅ no 'days' field — backend computes it
+            await leaveService.apply({ type, startDate, endDate, reason, duration });
 
             onSuccess();
             onClose();
@@ -53,6 +67,7 @@ export const ApplyLeaveModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
             setStartDate('');
             setEndDate('');
             setReason('');
+            setDuration('full_day');
         } catch (err) {
             console.error('Leave submission error:', err);
             setError(err instanceof Error ? err.message : 'Failed to submit leave application');
@@ -81,10 +96,9 @@ export const ApplyLeaveModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
                             onChange={(e) => setType(e.target.value as LeaveType)}
                             required
                         >
-                            <option value="sick">Sick Leave</option>
-                            <option value="casual">Casual Leave</option>
-                            <option value="annual">Annual Leave</option>
-                            <option value="unpaid">Unpaid Leave</option>
+                            {leaveTypes.map((item) => (
+                                <option key={item.code} value={item.code}>{item.label}</option>
+                            ))}
                         </select>
                     </div>
 
@@ -113,6 +127,14 @@ export const ApplyLeaveModal: React.FC<Props> = ({ isOpen, onClose, onSuccess })
 
                     <div className="form-group">
                         <label>Total Days: <strong>{days}</strong></label>
+                    </div>
+
+                    <div className="form-group">
+                        <label>Duration *</label>
+                        <select value={duration} onChange={(e) => setDuration(e.target.value as 'full_day' | 'half_day')}>
+                            <option value="full_day">Full day</option>
+                            <option value="half_day">Half day</option>
+                        </select>
                     </div>
 
                     <div className="form-group">

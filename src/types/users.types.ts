@@ -15,6 +15,7 @@ export interface User {
     status: UserStatus;
     phone: string;
     deviceEmpCode?: string;
+    managerId?: string;
     createdAt: string;
     lastLogin?: string;
 }

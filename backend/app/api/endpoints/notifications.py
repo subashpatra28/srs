@@ -5,9 +5,43 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
 from app.models.notification import Notification
-from app.schemas.notifications_schema import NotificationOut, NotificationSummaryOut
+from app.models.notification_preference import NotificationPreference
+from app.schemas.notifications_schema import NotificationOut, NotificationSummaryOut, NotificationPreferenceOut, NotificationPreferenceRequest
 
 router = APIRouter(prefix="/api/v1/notifications", tags=["Notifications"])
+
+
+def preferences_out(item: NotificationPreference) -> NotificationPreferenceOut:
+    return NotificationPreferenceOut(
+        leaveEnabled=item.leave_enabled,
+        attendanceEnabled=item.attendance_enabled,
+        systemEnabled=item.system_enabled,
+    )
+
+
+@router.get("/preferences", response_model=NotificationPreferenceOut)
+def get_preferences(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    item = db.query(NotificationPreference).filter(NotificationPreference.user_id == user.id).first()
+    if not item:
+        item = NotificationPreference(user_id=user.id)
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+    return preferences_out(item)
+
+
+@router.put("/preferences", response_model=NotificationPreferenceOut)
+def update_preferences(payload: NotificationPreferenceRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    item = db.query(NotificationPreference).filter(NotificationPreference.user_id == user.id).first()
+    if not item:
+        item = NotificationPreference(user_id=user.id)
+        db.add(item)
+    item.leave_enabled = payload.leaveEnabled
+    item.attendance_enabled = payload.attendanceEnabled
+    item.system_enabled = payload.systemEnabled
+    db.commit()
+    db.refresh(item)
+    return preferences_out(item)
 
 def to_out(n: Notification) -> NotificationOut:
     return NotificationOut(id=str(n.id), type=n.type, priority=n.priority, title=n.title,

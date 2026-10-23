@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, date
 import secrets
 from app.core.database import get_db
-from app.core.dependencies import require_admin
+from app.core.permissions import require_permission
 from app.models.user import User
 from app.models.device import Device, DeviceLog
 from app.models.attendance import Attendance
@@ -20,15 +20,15 @@ def to_out(d: Device) -> DeviceOut:
     )
 
 @router.get("", response_model=list[DeviceOut])
-def list_devices(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def list_devices(admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
     return [to_out(d) for d in db.query(Device).all()]
 
 @router.get("/locations", response_model=list[str])
-def list_locations(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def list_locations(admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
     return [row[0] for row in db.query(Device.location).filter(Device.location.isnot(None), Device.location != "").distinct().order_by(Device.location).all()]
 
 @router.post("", response_model=DeviceOut)
-def register_device(payload: DeviceFormData, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def register_device(payload: DeviceFormData, admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
     if db.query(Device).filter(Device.device_id == payload.deviceId).first():
         raise HTTPException(400, "Device ID already exists")
     device = Device(
@@ -42,7 +42,7 @@ def register_device(payload: DeviceFormData, admin: User = Depends(require_admin
     return to_out(device)
 
 @router.put("/{device_id}", response_model=DeviceOut)
-def update_device(device_id: int, payload: DeviceFormData, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def update_device(device_id: int, payload: DeviceFormData, admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
     device = db.query(Device).get(device_id)
     if not device:
         raise HTTPException(404, "Device not found")
@@ -54,7 +54,7 @@ def update_device(device_id: int, payload: DeviceFormData, admin: User = Depends
     return to_out(device)
 
 @router.put("/{device_id}/toggle")
-def toggle_device(device_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def toggle_device(device_id: int, admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
     device = db.query(Device).get(device_id)
     if not device:
         raise HTTPException(404, "Device not found")
@@ -63,7 +63,7 @@ def toggle_device(device_id: int, admin: User = Depends(require_admin), db: Sess
     return {"status": device.status}
 
 @router.post("/{device_id}/test")
-def test_connection(device_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def test_connection(device_id: int, admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
     device = db.query(Device).get(device_id)
     if not device:
         raise HTTPException(404, "Device not found")
@@ -73,7 +73,7 @@ def test_connection(device_id: int, admin: User = Depends(require_admin), db: Se
     return {"status": "Connected", "lastSync": device.last_sync.isoformat()}
 
 @router.post("/{device_id}/regenerate-key")
-def regenerate_key(device_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def regenerate_key(device_id: int, admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
     device = db.query(Device).get(device_id)
     if not device:
         raise HTTPException(404, "Device not found")
@@ -82,7 +82,7 @@ def regenerate_key(device_id: int, admin: User = Depends(require_admin), db: Ses
     return {"apiKey": device.api_key}
 
 @router.get("/{device_id}/logs", response_model=list[DeviceLogOut])
-def device_logs(device_id: str, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def device_logs(device_id: str, admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
     logs = db.query(DeviceLog).filter(DeviceLog.device_id == device_id)\
         .order_by(DeviceLog.timestamp.desc()).limit(50).all()
     return [DeviceLogOut(id=str(l.id), deviceId=l.device_id, employeeId=l.employee_id,
@@ -90,7 +90,7 @@ def device_logs(device_id: str, admin: User = Depends(require_admin), db: Sessio
             type=l.type, status=l.status) for l in logs]
 
 @router.get("/summary", response_model=DeviceSummaryOut)
-def device_summary(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def device_summary(admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
     devices = db.query(Device).all()
     today_count = db.query(Attendance).filter(Attendance.date == date.today()).count()
     return DeviceSummaryOut(

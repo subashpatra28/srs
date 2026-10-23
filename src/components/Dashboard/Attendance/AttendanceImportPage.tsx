@@ -13,6 +13,9 @@ export const AttendanceImportPage: React.FC = () => {
         recordsUpdated: number;
         skippedNoUserMatch: string[];
         skippedEmptyStatus: number;
+        skippedUnknownStatus: Array<{ employeeId: string; day: number; value: string }>;
+        invalidTimeValues: Array<{ employeeId: string; day: number; field: string }>;
+        overtimeRecords: number;
     } | null>(null);
     const [error, setError] = useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -85,6 +88,7 @@ export const AttendanceImportPage: React.FC = () => {
                             <li><strong>{result.recordsCreated}</strong> records created</li>
                             <li><strong>{result.recordsUpdated}</strong> records updated</li>
                             <li><strong>{result.skippedEmptyStatus}</strong> empty cells skipped</li>
+                            <li><strong>{result.overtimeRecords}</strong> records with overtime</li>
                         </ul>
                         {result.skippedNoUserMatch.length > 0 && (
                             <div className="warning-box">
@@ -94,6 +98,18 @@ export const AttendanceImportPage: React.FC = () => {
                                     These employee codes don't have a matching user record.
                                     Please set their Device Code in the user's profile and re-upload.
                                 </small>
+                            </div>
+                        )}
+                        {(result.skippedUnknownStatus.length > 0 || result.invalidTimeValues.length > 0) && (
+                            <div className="warning-box">
+                                <strong>Import diagnostics</strong>
+                                {result.skippedUnknownStatus.length > 0 && (
+                                    <p>{result.skippedUnknownStatus.length} unknown status value(s) were skipped.</p>
+                                )}
+                                {result.invalidTimeValues.length > 0 && (
+                                    <p>{result.invalidTimeValues.length} invalid time value(s) were ignored.</p>
+                                )}
+                                <small>Review the source spreadsheet and correct these values before re-importing.</small>
                             </div>
                         )}
                     </div>

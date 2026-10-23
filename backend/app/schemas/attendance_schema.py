@@ -38,3 +38,10 @@ class CheckEventRequest(BaseModel):
     employeeId: str
     eventType: str   # "IN" | "OUT"
     timestamp: datetime
+
+
+class AttendanceCorrectionRequest(BaseModel):
+    checkIn: Optional[str] = None
+    checkOut: Optional[str] = None
+    status: str
+    remarks: str = ""

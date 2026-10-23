@@ -133,7 +133,7 @@
 //     },
 // };
 import axios from "axios";
-import type { Notification, NotificationFilters, NotificationSummary } from "../types/notifications.types";
+import type { Notification, NotificationFilters, NotificationSummary, NotificationPreferences } from "../types/notifications.types";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL;
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
@@ -145,6 +145,14 @@ export const notificationService = {
     },
     getSummary: async (): Promise<NotificationSummary> => {
         const res = await axios.get(`${API_BASE}/notifications/summary`, { headers: authHeader() });
+        return res.data;
+    },
+    getPreferences: async (): Promise<NotificationPreferences> => {
+        const res = await axios.get(`${API_BASE}/notifications/preferences`, { headers: authHeader() });
+        return res.data;
+    },
+    updatePreferences: async (preferences: NotificationPreferences): Promise<NotificationPreferences> => {
+        const res = await axios.put(`${API_BASE}/notifications/preferences`, preferences, { headers: authHeader() });
         return res.data;
     },
     markRead: async (id: string) => {

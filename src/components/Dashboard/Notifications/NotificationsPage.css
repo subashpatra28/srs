@@ -82,6 +82,38 @@
     border-color: var(--accent-color);
 }
 
+.notification-preferences {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+}
+
+.notification-preferences h3,
+.notification-preferences p {
+    margin: 0;
+}
+
+.notification-preferences h3 {
+    color: var(--text-primary);
+    font-size: 1rem;
+}
+
+.notification-preferences p {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
+.notification-preferences label {
+    color: var(--text-primary);
+    font-size: 0.9rem;
+}
+
 /* Notifications List */
 .notifications-container .notifications-list {
     display: flex;

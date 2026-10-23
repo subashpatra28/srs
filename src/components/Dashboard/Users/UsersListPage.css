@@ -21,6 +21,37 @@
     font-weight: 600;
 }
 
+.user-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.import-users-button {
+    position: relative;
+    cursor: pointer;
+}
+
+.import-users-button input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.import-feedback {
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    border-radius: var(--radius-sm);
+    background: var(--success-bg);
+    color: var(--text-primary);
+}
+
+.import-error {
+    background: var(--error-bg);
+    color: var(--error-color);
+}
+
 .users-list-container .filters-section {
     background: var(--bg-secondary);
     padding: 20px;

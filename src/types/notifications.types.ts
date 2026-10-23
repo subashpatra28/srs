@@ -32,3 +32,9 @@ export interface NotificationSummary {
         alert: number;
     };
 }
+
+export interface NotificationPreferences {
+    leaveEnabled: boolean;
+    attendanceEnabled: boolean;
+    systemEnabled: boolean;
+}

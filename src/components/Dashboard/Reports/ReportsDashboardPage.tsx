@@ -19,6 +19,8 @@ export const ReportsDashboardPage: React.FC = () => {
     const [monthlyOverview, setMonthlyOverview] = useState<MonthlyOverview | null>(null);
     const [leaveReport, setLeaveReport] = useState<LeaveReport | null>(null);
     const [departmentStats, setDepartmentStats] = useState<DepartmentStats[]>([]);
+    const [departments, setDepartments] = useState<string[]>([]);
+    const [selectedDepartment, setSelectedDepartment] = useState('');
     const [attendanceChart, setAttendanceChart] = useState<ChartData[]>([]);
     const [leaveChart, setLeaveChart] = useState<ChartData[]>([]);
     const [employeeReport, setEmployeeReport] = useState<EmployeeReport[]>([]);
@@ -29,6 +31,7 @@ export const ReportsDashboardPage: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [exporting, setExporting] = useState(false);
+    const [exportFormat, setExportFormat] = useState<'csv' | 'xlsx' | 'pdf'>('pdf');
 
     useEffect(() => {
         const loadData = async () => {
@@ -42,6 +45,7 @@ export const ReportsDashboardPage: React.FC = () => {
                     monthly,
                     leave,
                     departments,
+                    departmentNames,
                     attChart,
                     leaveChartData,
                     empReport,
@@ -50,15 +54,17 @@ export const ReportsDashboardPage: React.FC = () => {
                     reportsService.getMonthlyOverview(),
                     reportsService.getLeaveReport(),
                     reportsService.getDepartmentStats(),
+                    reportsService.getDepartments(),
                     reportsService.getAttendanceChart(timeRange),
                     reportsService.getLeaveChart(timeRange),
-                    reportsService.getEmployeeReport(),
+                    reportsService.getEmployeeReport(selectedDepartment || undefined),
                 ]);
 
                 setAttendanceSummary(attendance);
                 setMonthlyOverview(monthly);
                 setLeaveReport(leave);
                 setDepartmentStats(departments);
+                setDepartments(departmentNames);
                 setAttendanceChart(attChart);
                 setLeaveChart(leaveChartData);
                 setEmployeeReport(empReport);
@@ -72,7 +78,7 @@ export const ReportsDashboardPage: React.FC = () => {
         };
 
         loadData();
-    }, [timeRange]);
+    }, [timeRange, selectedDepartment]);
 
     const handleExport = async () => {
         if (!isCustomDateValid()) {
@@ -95,7 +101,7 @@ export const ReportsDashboardPage: React.FC = () => {
                     : {}),
             };
 
-            const result = await reportsService.exportReport(selectedReportType, filters, 'pdf');
+            const result = await reportsService.exportReport(selectedReportType, filters, exportFormat);
 
             if (result.success) {
                 // File download handled in service
@@ -120,7 +126,7 @@ export const ReportsDashboardPage: React.FC = () => {
     if (loading) {
         return (
             <div className="reports-dashboard-container">
-                <div className="loading-state">Loading reports...</div>
+                <div className="loading-state" role="status" aria-live="polite">Loading reports...</div>
             </div>
         );
     }
@@ -184,21 +190,37 @@ export const ReportsDashboardPage: React.FC = () => {
                                 )}
                             </div>
                         )}
+                        <label className="department-filter-label">
+                            <span>Department</span>
+                            <select value={selectedDepartment} onChange={(event) => setSelectedDepartment(event.target.value)} aria-label="Filter reports by department">
+                                <option value="">All departments</option>
+                                {departments.map((department) => <option key={department} value={department}>{department}</option>)}
+                            </select>
+                        </label>
                     </div>
 
                     <button
                         className="btn-primary"
                         onClick={handleExport}
                         disabled={exporting || (timeRange === 'custom' && !isCustomDateValid())}
-                        title="Export report as PDF"
+                        title={`Export report as ${exportFormat.toUpperCase()}`}
+                        aria-busy={exporting}
                     >
                         {exporting ? 'Exporting...' : '⬇️ Export'}
                     </button>
+                    <label className="export-format-label">
+                        <span>Format</span>
+                        <select value={exportFormat} onChange={(event) => setExportFormat(event.target.value as 'csv' | 'xlsx' | 'pdf')} disabled={exporting} aria-label="Export format">
+                            <option value="pdf">PDF</option>
+                            <option value="xlsx">Excel</option>
+                            <option value="csv">CSV</option>
+                        </select>
+                    </label>
                 </div>
             </div>
 
             {error && (
-                <div className="error-alert">
+                <div className="error-alert" role="alert" aria-live="assertive">
                     <p>{error}</p>
                     <button onClick={() => setError(null)}>✕</button>
                 </div>
@@ -255,6 +277,7 @@ export const ReportsDashboardPage: React.FC = () => {
                     className={selectedReportType === 'attendance' ? 'active' : ''}
                     onClick={() => setSelectedReportType('attendance')}
                     title="View attendance reports"
+                    aria-pressed={selectedReportType === 'attendance'}
                 >
                     Attendance Reports
                 </button>
@@ -262,6 +285,7 @@ export const ReportsDashboardPage: React.FC = () => {
                     className={selectedReportType === 'leave' ? 'active' : ''}
                     onClick={() => setSelectedReportType('leave')}
                     title="View leave reports"
+                    aria-pressed={selectedReportType === 'leave'}
                 >
                     Leave Reports
                 </button>
@@ -269,6 +293,7 @@ export const ReportsDashboardPage: React.FC = () => {
                     className={selectedReportType === 'employee' ? 'active' : ''}
                     onClick={() => setSelectedReportType('employee')}
                     title="View employee reports"
+                    aria-pressed={selectedReportType === 'employee'}
                 >
                     Employee Reports
                 </button>
@@ -276,6 +301,7 @@ export const ReportsDashboardPage: React.FC = () => {
                     className={selectedReportType === 'department' ? 'active' : ''}
                     onClick={() => setSelectedReportType('department')}
                     title="View department analytics"
+                    aria-pressed={selectedReportType === 'department'}
                 >
                     Department Analytics
                 </button>
@@ -312,7 +338,7 @@ export const ReportsDashboardPage: React.FC = () => {
                                         ))}
                                     </div>
                                 ) : (
-                                    <div className="no-data">No attendance data available</div>
+                                    <div className="no-data" role="status">No attendance data available</div>
                                 )}
                             </div>
                         </div>
@@ -350,7 +376,7 @@ export const ReportsDashboardPage: React.FC = () => {
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="no-data">No summary data available</div>
+                                    <div className="no-data" role="status">No summary data available</div>
                                 )}
                             </div>
                         </div>
@@ -399,7 +425,7 @@ export const ReportsDashboardPage: React.FC = () => {
                                         </div>
                                     </>
                                 ) : (
-                                    <div className="no-data">No leave data available</div>
+                                    <div className="no-data" role="status">No leave data available</div>
                                 )}
                             </div>
                         </div>
@@ -437,7 +463,7 @@ export const ReportsDashboardPage: React.FC = () => {
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="no-data">No leave summary available</div>
+                                    <div className="no-data" role="status">No leave summary available</div>
                                 )}
                             </div>
                         </div>

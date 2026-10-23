@@ -1,14 +1,60 @@
 # app/api/endpoints/departments.py
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from pydantic import BaseModel
 from app.core.database import get_db
-from app.core.dependencies import require_admin
+from app.core.permissions import require_permission
 from app.models.department import Department
 from app.models.user import User
 
 router = APIRouter(prefix="/api/v1/departments", tags=["Departments"])
 
+
+class DepartmentPayload(BaseModel):
+    name: str
+
 @router.get("")
-def list_departments(current_user: User = Depends(require_admin), db: Session = Depends(get_db)):
+def list_departments(current_user: User = Depends(require_permission("departments:read")), db: Session = Depends(get_db)):
     departments = db.query(Department).order_by(Department.name).all()
     return [{"id": d.id, "name": d.name} for d in departments]
+
+
+@router.post("")
+def create_department(payload: DepartmentPayload, _: User = Depends(require_permission("departments:manage")), db: Session = Depends(get_db)):
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(422, "Department name is required")
+    if db.query(Department).filter(Department.name.ilike(name)).first():
+        raise HTTPException(409, "Department already exists")
+    department = Department(name=name)
+    db.add(department)
+    db.commit()
+    db.refresh(department)
+    return {"id": department.id, "name": department.name}
+
+
+@router.put("/{department_id}")
+def update_department(department_id: int, payload: DepartmentPayload, _: User = Depends(require_permission("departments:manage")), db: Session = Depends(get_db)):
+    department = db.query(Department).get(department_id)
+    if not department:
+        raise HTTPException(404, "Department not found")
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(422, "Department name is required")
+    if db.query(Department).filter(Department.name.ilike(name), Department.id != department_id).first():
+        raise HTTPException(409, "Department already exists")
+    department.name = name
+    db.commit()
+    return {"id": department.id, "name": department.name}
+
+
+@router.delete("/{department_id}")
+def delete_department(department_id: int, _: User = Depends(require_permission("departments:manage")), db: Session = Depends(get_db)):
+    department = db.query(Department).get(department_id)
+    if not department:
+        raise HTTPException(404, "Department not found")
+    if db.query(User).filter(User.department == department.name).first():
+        raise HTTPException(409, "Department is assigned to users and cannot be deleted")
+    db.delete(department)
+    db.commit()
+    return {"message": "Department deleted"}

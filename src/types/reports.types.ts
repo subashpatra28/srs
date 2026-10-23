@@ -1,6 +1,6 @@
 // src/types/reports.types.ts
 
-export type ReportType = 'attendance' | 'leave' | 'employee' | 'department';
+export type ReportType = 'attendance' | 'leave' | 'employee' | 'department' | 'payroll';
 export type TimeRange = 'today' | 'week' | 'month' | 'quarter' | 'year' | 'custom';
 
 export interface AttendanceSummary {

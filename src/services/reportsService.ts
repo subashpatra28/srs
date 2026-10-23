@@ -103,50 +103,33 @@ export const reportsService = {
 
     // ✅ NEW: Get attendance chart data
     getAttendanceChart: async (timeRange: TimeRange): Promise<ChartData[]> => {
-        try {
-            void timeRange;
-            return [];
-        } catch (error) {
-            console.error('Failed to fetch attendance chart:', error);
-            // Return empty array on error
-            return [];
-        }
+        const res = await axios.get(`${API_BASE}/reports/attendance-chart`, { headers: authHeader(), params: { timeRange } });
+        return res.data;
     },
 
     // ✅ NEW: Get leave chart data
     getLeaveChart: async (timeRange: TimeRange): Promise<ChartData[]> => {
-        try {
-            void timeRange;
-            return [];
-        } catch (error) {
-            console.error('Failed to fetch leave chart:', error);
-            // Return empty array on error
-            return [];
-        }
+        const res = await axios.get(`${API_BASE}/reports/leave-chart`, { headers: authHeader(), params: { timeRange } });
+        return res.data;
     },
 
     // ✅ NEW: Get employee report
     getEmployeeReport: async (department?: string): Promise<EmployeeReport[]> => {
-        try {
-            void department;
-            return [];
-        } catch (error) {
-            console.error('Failed to fetch employee report:', error);
-            // Return empty array on error
-            return [];
-        }
+        const res = await axios.get(`${API_BASE}/reports/employee-report`, { headers: authHeader(), params: department ? { department } : undefined });
+        return res.data;
     },
 
     // ✅ FIXED: Export report with proper signature
     exportReport: async (
         type: ReportType,
         filters: Omit<ReportFilters, 'type'>,
-        format: "csv" | "pdf" = "pdf"
+        format: "csv" | "xlsx" | "pdf" = "pdf"
     ): Promise<{ success: boolean; url?: string; message?: string }> => {
         try {
             // Build params object
             const params = {
                 format,
+                reportType: type,
                 timeRange: filters.timeRange,
                 ...(filters.department && { department: filters.department }),
                 ...(filters.startDate && { startDate: filters.startDate }),
@@ -157,10 +140,10 @@ export const reportsService = {
             const response = await axios.get(`${API_BASE}/reports/export`, {
                 headers: authHeader(),
                 params,
-                responseType: format === 'pdf' ? 'blob' : 'json',
+                responseType: 'blob',
             });
 
-            if (format === 'pdf' || format === 'csv') {
+            if (format === 'pdf' || format === 'csv' || format === 'xlsx') {
                 // Handle blob response (file download)
                 const url = window.URL.createObjectURL(new Blob([response.data]));
                 const link = document.createElement('a');
@@ -168,7 +151,7 @@ export const reportsService = {
                 link.setAttribute(
                     'download',
                     `${type}-report-${new Date().toISOString().split('T')[0]}.${
-                        format === 'pdf' ? 'pdf' : 'csv'
+                    format
                     }`
                 );
                 document.body.appendChild(link);
@@ -188,7 +171,7 @@ export const reportsService = {
     },
 
     // ✅ Alternative: Simpler export method for backward compatibility
-    exportReportSimple: async (format: "csv" | "pdf" = "pdf") => {
+    exportReportSimple: async (format: "csv" | "xlsx" | "pdf" = "pdf") => {
         try {
             const res = await axios.get(`${API_BASE}/reports/export`, {
                 headers: authHeader(),

@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { notificationService } from '../../../services/notificationService';
-import { Notification, NotificationFilters, NotificationType, NotificationPriority } from '../../../types/notifications.types';
+import { Notification, NotificationFilters, NotificationType, NotificationPriority, NotificationPreferences } from '../../../types/notifications.types';
 import './NotificationsPage.css';
 
 export const NotificationsPage: React.FC = () => {
@@ -15,6 +15,8 @@ export const NotificationsPage: React.FC = () => {
         status: 'All',
     });
     const [selectedNotifications, setSelectedNotifications] = useState<Set<string>>(new Set());
+    const [preferences, setPreferences] = useState<NotificationPreferences>({ leaveEnabled: true, attendanceEnabled: true, systemEnabled: true });
+    const [savingPreferences, setSavingPreferences] = useState(false);
 
     useEffect(() => {
         const loadNotifications = async () => {
@@ -31,6 +33,24 @@ export const NotificationsPage: React.FC = () => {
 
         loadNotifications();
     }, [filters]);
+
+    useEffect(() => {
+        notificationService.getPreferences().then(setPreferences).catch((error) => console.error('Error loading notification preferences:', error));
+    }, []);
+
+    const updatePreference = async (key: keyof NotificationPreferences, value: boolean) => {
+        const next = { ...preferences, [key]: value };
+        setPreferences(next);
+        setSavingPreferences(true);
+        try {
+            await notificationService.updatePreferences(next);
+        } catch (error) {
+            setPreferences(preferences);
+            console.error('Error saving notification preferences:', error);
+        } finally {
+            setSavingPreferences(false);
+        }
+    };
 
     const handleMarkAsRead = async (id: string) => {
         try {
@@ -109,7 +129,7 @@ export const NotificationsPage: React.FC = () => {
     const unreadCount = notifications.filter((n) => !n.isRead).length;
 
     if (loading) {
-        return <div className="loading-state">Loading notifications...</div>;
+        return <div className="loading-state" role="status" aria-live="polite">Loading notifications...</div>;
     }
 
     return (
@@ -173,6 +193,16 @@ export const NotificationsPage: React.FC = () => {
                 </div>
             </div>
 
+            <section className="notification-preferences" aria-labelledby="notification-preferences-title">
+                <div>
+                    <h3 id="notification-preferences-title">Notification preferences</h3>
+                    <p>Choose which categories can create in-app notifications.</p>
+                </div>
+                <label><input type="checkbox" checked={preferences.leaveEnabled} disabled={savingPreferences} onChange={(e) => updatePreference('leaveEnabled', e.target.checked)} /> Leave and approval</label>
+                <label><input type="checkbox" checked={preferences.attendanceEnabled} disabled={savingPreferences} onChange={(e) => updatePreference('attendanceEnabled', e.target.checked)} /> Attendance</label>
+                <label><input type="checkbox" checked={preferences.systemEnabled} disabled={savingPreferences} onChange={(e) => updatePreference('systemEnabled', e.target.checked)} /> System</label>
+            </section>
+
             <div className="notifications-list">
                 {notifications.length > 0 ? (
                     notifications.map((notification) => (
@@ -229,7 +259,7 @@ export const NotificationsPage: React.FC = () => {
                         </div>
                     ))
                 ) : (
-                    <div className="empty-state">
+                    <div className="empty-state" role="status" aria-live="polite">
                         <div className="empty-icon">📭</div>
                         <h3>No Notifications</h3>
                         <p>You're all caught up!</p>

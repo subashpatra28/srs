@@ -15,6 +15,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles 
     if (loading) {
         return (
             <div
+                role="status"
+                aria-live="polite"
+                aria-label="Loading application"
                 style={{
                     display: "flex",
                     justifyContent: "center",

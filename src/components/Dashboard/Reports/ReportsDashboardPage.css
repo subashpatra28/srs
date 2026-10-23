@@ -29,6 +29,11 @@
 align-items: flex-start;
 flex-wrap: wrap;
 }
+.export-format-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary, #6b7280); }
+.export-format-label select { border: 1px solid var(--border-color, #d1d5db); border-radius: 6px; padding: 8px 10px; background: var(--card-bg, #fff); color: inherit; }
+.department-filter-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary, #6b7280); }
+.department-filter-label select { border: 1px solid var(--border-color, #d1d5db); border-radius: 6px; padding: 8px 10px; background: var(--card-bg, #fff); color: inherit; }
+@media (max-width: 640px) { .export-format-label { width: 100%; justify-content: space-between; } .export-format-label select { flex: 1; } }
 .reports-dashboard-container .time-range-container {
     display: flex;
     flex-direction: column;

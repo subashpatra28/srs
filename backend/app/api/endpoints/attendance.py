@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 from typing import Optional
-from datetime import date, time, datetime
+from datetime import date, datetime
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
+from app.core.permissions import require_permission
+from app.models.audit import AuditLog
 from app.models.user import User
 from app.models.attendance import Attendance
 from app.models.device import Device
@@ -11,7 +13,9 @@ from app.schemas.attendance_schema import *
 from fastapi import UploadFile, File
 import tempfile, shutil
 from app.services.attendance_import_service import import_monthly_report
-from app.core.dependencies import require_admin
+from app.services.attendance_rules import calculate_working_hours, classify_check_in, early_departure_minutes
+from app.services.notification_service import create_notification, send_notification_email
+from app.core.permissions import require_permission
 
 router = APIRouter(prefix="/api/v1/attendance", tags=["Attendance"])
 
@@ -42,7 +46,7 @@ def my_attendance(
 def team_attendance(
     fromDate: Optional[date] = None, toDate: Optional[date] = None,
     employeeId: Optional[str] = None, departmentId: Optional[str] = None,
-    manager: User = Depends(require_admin), db: Session = Depends(get_db)
+    manager: User = Depends(require_permission("attendance:read:team")), db: Session = Depends(get_db)
 ):
     q = db.query(Attendance, User).join(User, Attendance.user_id == User.id)
     if manager.role == "Manager":
@@ -60,7 +64,7 @@ def team_attendance(
 def attendance_reports(
     fromDate: date, toDate: date,
     employeeId: Optional[str] = None,
-    manager: User = Depends(require_admin), db: Session = Depends(get_db)
+    manager: User = Depends(require_permission("reports:read")), db: Session = Depends(get_db)
 ):
     q = db.query(Attendance, User).join(User, Attendance.user_id == User.id)\
         .filter(Attendance.date >= fromDate, Attendance.date <= toDate)
@@ -97,9 +101,73 @@ def attendance_reports(
     return ReportDataOut(summary=summary, chartData=chart, records=[record_to_out(a,u) for a,u in rows])
 
 
+@router.put("/{attendance_id}/correct", response_model=AttendanceRecordOut)
+def correct_attendance(
+    attendance_id: int,
+    payload: AttendanceCorrectionRequest,
+    manager: User = Depends(require_permission("attendance:correct")),
+    db: Session = Depends(get_db),
+):
+    record = db.query(Attendance).get(attendance_id)
+    if not record:
+        raise HTTPException(404, "Attendance record not found")
+
+    employee = db.query(User).get(record.user_id)
+    if not employee:
+        raise HTTPException(404, "Employee not found")
+    if manager.role == "Manager" and manager.department != employee.department:
+        raise HTTPException(403, "Managers can only correct department attendance")
+
+    try:
+        check_in = datetime.strptime(payload.checkIn, "%H:%M") if payload.checkIn else None
+        check_out = datetime.strptime(payload.checkOut, "%H:%M") if payload.checkOut else None
+    except ValueError as exc:
+        raise HTTPException(400, "Times must use HH:MM format") from exc
+
+    if check_in and check_out and check_out < check_in:
+        raise HTTPException(400, "Check-out must be after check-in")
+
+    record.check_in = datetime.combine(record.date, check_in.time()) if check_in else None
+    record.check_out = datetime.combine(record.date, check_out.time()) if check_out else None
+    record.status = payload.status
+    record.remarks = payload.remarks
+    if record.check_in and record.check_out:
+        record.working_hours, _ = calculate_working_hours(record.check_in, record.check_out)
+    else:
+        record.working_hours = None
+
+    db.add(AuditLog(
+        user_id=manager.id,
+        user_name=f"{manager.first_name} {manager.last_name}",
+        user_role=manager.role,
+        action="attendance.corrected",
+        table_affected="attendance",
+        details={"attendanceId": attendance_id, "employeeId": employee.employee_id},
+    ))
+    create_notification(
+        db,
+        user_id=employee.id,
+        notification_type="attendance",
+        priority="medium",
+        title="Attendance record updated",
+        message=f"Your attendance for {record.date.isoformat()} was corrected by {manager.first_name} {manager.last_name}.",
+        action_url="/attendance",
+        metadata={"attendanceId": str(attendance_id), "date": record.date.isoformat()},
+    )
+    send_notification_email(
+        db, employee, "attendance", "Attendance record updated",
+        f"Your attendance for {record.date.isoformat()} was corrected by {manager.first_name} {manager.last_name}.",
+    )
+    db.commit()
+    db.refresh(record)
+    return record_to_out(record, employee)
+
+
 # ---------- DEVICE INTEGRATION ENDPOINT (called by attendance device, not React) ----------
 @router.post("/integration/events")
 def record_event(payload: CheckEventRequest, db: Session = Depends(get_db)):
+    if payload.eventType not in ("IN", "OUT"):
+        raise HTTPException(400, "eventType must be IN or OUT")
     device = db.query(Device).filter(Device.device_id == payload.deviceId, Device.status == "Active").first()
     if not device:
         raise HTTPException(401, "Unknown or inactive device")
@@ -113,8 +181,7 @@ def record_event(payload: CheckEventRequest, db: Session = Depends(get_db)):
 
     if payload.eventType == "IN":
         if not record:
-            late_cutoff = time(10, 0)   # ✅ updated from 9:00 to 10:00
-            status = "late" if payload.timestamp.time() > late_cutoff else "present"
+            status = classify_check_in(payload.timestamp)
             record = Attendance(user_id=emp.id, date=att_date, check_in=payload.timestamp,
                                  status=status, device_id=device.device_id)
             db.add(record)
@@ -122,12 +189,17 @@ def record_event(payload: CheckEventRequest, db: Session = Depends(get_db)):
         if record:
             record.check_out = payload.timestamp
             if record.check_in:
-                delta = record.check_out - record.check_in
-                hrs, rem = divmod(delta.seconds, 3600)
-                mins = rem // 60
-                record.working_hours = f"{hrs}h {mins}m"
-                if delta.total_seconds() < 4*3600:
-                    record.status = "half-day"
+                record.working_hours, duration_status = calculate_working_hours(
+                    record.check_in, record.check_out
+                )
+                if duration_status == "half-day":
+                    record.status = duration_status
+                early_minutes = early_departure_minutes(record.check_out)
+                if early_minutes:
+                    record.remarks = (record.remarks or "").replace("; early departure", "")
+                    record.remarks = (record.remarks or "") + (
+                        f"; early departure {early_minutes // 60}h {early_minutes % 60}m"
+                    )
 
     device.last_sync = datetime.utcnow()
     db.commit()
@@ -135,7 +207,7 @@ def record_event(payload: CheckEventRequest, db: Session = Depends(get_db)):
 @router.post("/import")
 async def import_attendance_report(
     file: UploadFile = File(...),
-    admin: User = Depends(require_admin),
+    admin: User = Depends(require_permission("attendance:manage")),
     db: Session = Depends(get_db)
 ):
     if not file.filename.endswith((".xlsx", ".xls")):

@@ -179,12 +179,20 @@ export const authService = {
     login: async (credentials: LoginCredentials): Promise<LoginResponse> => {
         const res = await axios.post(`${API_BASE}/auth/login`, credentials);
         localStorage.setItem("token", res.data.token);
+        localStorage.setItem("refresh_token", res.data.refreshToken);
         localStorage.setItem("user", JSON.stringify(res.data.user));
         return res.data;
     },
     getCurrentUser: async (): Promise<User> => {
         const token = localStorage.getItem("token");
         const res = await axios.get(`${API_BASE}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+        return res.data;
+    },
+    refresh: async (): Promise<LoginResponse> => {
+        const refreshToken = localStorage.getItem("refresh_token");
+        const res = await axios.post(`${API_BASE}/auth/refresh`, { refreshToken });
+        localStorage.setItem("token", res.data.token);
+        localStorage.setItem("refresh_token", res.data.refreshToken);
         return res.data;
     },
     forgotPassword: async (email: string): Promise<ForgotPasswordResponse> => {
@@ -200,7 +208,14 @@ export const authService = {
         return res.data;
     },
     logout: async (): Promise<LogoutResponse> => {
+        const token = localStorage.getItem("token");
+        if (token) {
+            await axios.post(`${API_BASE}/auth/logout`, null, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+        }
         localStorage.removeItem("token");
+        localStorage.removeItem("refresh_token");
         localStorage.removeItem("user");
         return { message: "Logged out" };
     },

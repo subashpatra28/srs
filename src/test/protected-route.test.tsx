@@ -1,0 +1,31 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import ProtectedRoute from '../components/common/ProtectedRoute';
+
+const authState = vi.hoisted(() => ({
+  value: { isAuthenticated: false, loading: false, user: null as { id: string; employeeId: string; email: string; name: string; role: 'Admin' | 'Manager' | 'Employee' } | null },
+}));
+
+vi.mock('../context/useAuth', () => ({
+  useAuth: () => authState.value,
+}));
+
+describe('ProtectedRoute', () => {
+  it('redirects unauthenticated users to login', () => {
+    render(<MemoryRouter initialEntries={['/private']}><ProtectedRoute><span>Private</span></ProtectedRoute></MemoryRouter>);
+
+    expect(screen.queryByText('Private')).not.toBeInTheDocument();
+  });
+
+  it('hides routes when the authenticated role is not allowed', () => {
+    authState.value = {
+      isAuthenticated: true,
+      loading: false,
+      user: { id: '1', employeeId: 'EMP1', email: 'employee@example.com', name: 'Employee', role: 'Employee' },
+    };
+    render(<MemoryRouter initialEntries={['/admin']}><ProtectedRoute allowedRoles={['admin']}><span>Admin only</span></ProtectedRoute></MemoryRouter>);
+
+    expect(screen.queryByText('Admin only')).not.toBeInTheDocument();
+  });
+});

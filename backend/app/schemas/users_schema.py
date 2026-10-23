@@ -12,6 +12,7 @@ class UserOut(BaseModel):
     status: str
     phone: Optional[str]
     deviceEmpCode: Optional[str] = None
+    managerId: Optional[str] = None
     createdAt: str
     lastLogin: Optional[str] = None
 
@@ -25,6 +26,10 @@ class UserFormData(BaseModel):
     phone: str
     deviceEmpCode: Optional[str] = None
     password: Optional[str] = None
+
+
+class ManagerAssignment(BaseModel):
+    managerId: Optional[int] = None
 
 class UserSummary(BaseModel):
     totalLeaves: int

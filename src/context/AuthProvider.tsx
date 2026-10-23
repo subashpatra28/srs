@@ -3,8 +3,9 @@ import { authService } from "../services/authService";
 import type { User, AuthContextType } from "../types/auth.types";
 import { AuthContext } from "./AuthContext";
 
-const TOKEN_KEY = "auth_token";
-const USER_KEY = "auth_user";
+// Keep storage keys aligned with the Axios service modules and authService.
+const TOKEN_KEY = "token";
+const USER_KEY = "user";
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [user, setUser] = useState<User | null>(null);
@@ -39,9 +40,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     ): Promise<{ success: boolean }> => {
         setError(null);
         try {
-            const { token, user: userData } = await authService.login({ email, password });  // ✅ wrapped in object
+            const { token, refreshToken, user: userData } = await authService.login({ email, password });
 
             localStorage.setItem(TOKEN_KEY, token);
+            localStorage.setItem('refresh_token', refreshToken);
             localStorage.setItem(USER_KEY, JSON.stringify(userData));
 
             if (rememberMe) {

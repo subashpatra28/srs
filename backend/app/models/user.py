@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Date, TIMESTAMP, func
+from sqlalchemy import Column, ForeignKey, Integer, String, Date, TIMESTAMP, func
 from app.core.database import Base
 
 class User(Base):
@@ -19,3 +19,5 @@ class User(Base):
     created_at = Column(TIMESTAMP, server_default=func.now())
     updated_at = Column(TIMESTAMP, server_default=func.now(), onupdate=func.now())
     device_emp_code = Column(String(20), unique=True, nullable=True)
+    manager_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")

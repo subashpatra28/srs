@@ -109,10 +109,10 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
         return (
             <header className="header">
                 <div className="header-left">
-                    <button className="icon-btn desktop-toggle" onClick={toggleSidebar}>
+                    <button className="icon-btn desktop-toggle" onClick={toggleSidebar} aria-label="Toggle sidebar">
                         <FiMenu />
                     </button>
-                    <button className="icon-btn mobile-toggle" onClick={toggleMobileSidebar}>
+                    <button className="icon-btn mobile-toggle" onClick={toggleMobileSidebar} aria-label="Open navigation">
                         <FiMenu />
                     </button>
                     <div className="logo-section">
@@ -121,7 +121,7 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
                     </div>
                 </div>
                 <div className="header-right">
-                    <button className="icon-btn theme-toggle" onClick={toggleTheme}>
+                    <button className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}>
                         {theme === 'light' ? <FiMoon /> : <FiSun />}
                     </button>
                 </div>
@@ -131,10 +131,10 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
     return (
         <header className="header">
             <div className="header-left">
-                <button className="icon-btn desktop-toggle" onClick={toggleSidebar}>
+                <button className="icon-btn desktop-toggle" onClick={toggleSidebar} aria-label="Toggle sidebar">
                     <FiMenu />
                 </button>
-                <button className="icon-btn mobile-toggle" onClick={toggleMobileSidebar}>
+                <button className="icon-btn mobile-toggle" onClick={toggleMobileSidebar} aria-label="Open navigation">
                     <FiMenu />
                 </button>
 
@@ -146,7 +146,7 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
             </div>
 
             <div className="header-right">
-                <button className="icon-btn theme-toggle" onClick={toggleTheme}>
+                <button className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}>
                     {theme === 'light' ? <FiMoon /> : <FiSun />}
                 </button>
 
@@ -156,6 +156,8 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
                         className="icon-btn notification-bell"
                         onClick={() => setShowNotifications(!showNotifications)}
                         title="Notifications"
+                        aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
+                        aria-expanded={showNotifications}
                     >
                         <FiBell />
                         {unreadCount > 0 && (
@@ -212,14 +214,14 @@ const Header = ({ toggleSidebar, toggleMobileSidebar, theme, toggleTheme }: Head
 
                 {/* Profile */}
                 <div className="dropdown-wrapper" ref={profileRef}>
-                    <div className="profile-trigger" onClick={() => setShowProfile(!showProfile)}>
+                    <button className="profile-trigger" onClick={() => setShowProfile(!showProfile)} aria-expanded={showProfile} aria-label="Open profile menu">
                         {/* <div className="avatar">{user.avatar}</div> */}
                         <div className="profile-info">
                             <span className="profile-name">{user.name}</span>
                             <span className="profile-role">{user.role}</span>
                         </div>
                         <FiChevronDown className={`chevron ${showProfile ? 'rotated' : ''}`} />
-                    </div>
+                    </button>
 
                     {showProfile && (
                         <div className="dropdown-panel profile-panel">

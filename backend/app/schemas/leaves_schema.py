@@ -3,9 +3,9 @@ from typing import Optional
 
 class LeaveBalanceOut(BaseModel):
     type: str
-    total: int
-    used: int
-    remaining: int
+    total: float
+    used: float
+    remaining: float
 
 class LeaveRequestOut(BaseModel):
     id: str
@@ -14,7 +14,7 @@ class LeaveRequestOut(BaseModel):
     type: str
     startDate: str
     endDate: str
-    days: int
+    days: float
     reason: str
     status: str
     appliedDate: str
@@ -27,6 +27,23 @@ class LeaveApplyRequest(BaseModel):
     startDate: str
     endDate: str
     reason: str
+    duration: str = "full_day"
 
 class LeaveRejectRequest(BaseModel):
     rejectionReason: str
+
+
+class LeaveTypeOut(BaseModel):
+    code: str
+    label: str
+    color: str
+    defaultAllocation: int
+    isActive: bool
+
+
+class LeaveTypeRequest(BaseModel):
+    code: str
+    label: str
+    color: str = "#3b82f6"
+    defaultAllocation: int = 0
+    isActive: bool = True

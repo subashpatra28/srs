@@ -169,34 +169,52 @@
 // };
 import axios from "axios";
 import type {
-    LoginCredentials, LoginResponse, ForgotPasswordResponse,
-    ResetPasswordResponse, ValidateTokenResponse, LogoutResponse, User
+    LoginCredentials, LoginResponse, ForgotPasswordResponse, CaptchaChallenge,
+    ResetPasswordResponse, ValidateTokenResponse, LogoutResponse, User, AuthSession
 } from "../types/auth.types";
+import { tokenStore } from "./tokenStore";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL;
 
 export const authService = {
+    captcha: async (): Promise<CaptchaChallenge> => {
+        const res = await axios.get(`${API_BASE}/auth/captcha`);
+        return res.data;
+    },
     login: async (credentials: LoginCredentials): Promise<LoginResponse> => {
-        const res = await axios.post(`${API_BASE}/auth/login`, credentials);
-        localStorage.setItem("token", res.data.token);
-        localStorage.setItem("refresh_token", res.data.refreshToken);
+        const res = await axios.post(`${API_BASE}/auth/login`, credentials, { withCredentials: true });
+        tokenStore.set(res.data.token);
         localStorage.setItem("user", JSON.stringify(res.data.user));
         return res.data;
     },
     getCurrentUser: async (): Promise<User> => {
-        const token = localStorage.getItem("token");
+        const token = tokenStore.get();
         const res = await axios.get(`${API_BASE}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
         return res.data;
     },
-    refresh: async (): Promise<LoginResponse> => {
-        const refreshToken = localStorage.getItem("refresh_token");
-        const res = await axios.post(`${API_BASE}/auth/refresh`, { refreshToken });
-        localStorage.setItem("token", res.data.token);
-        localStorage.setItem("refresh_token", res.data.refreshToken);
+    changePassword: async (currentPassword: string, newPassword: string): Promise<{ message: string }> => {
+        const token = tokenStore.get();
+        const res = await axios.post(`${API_BASE}/auth/change-password`, { currentPassword, newPassword }, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
         return res.data;
     },
-    forgotPassword: async (email: string): Promise<ForgotPasswordResponse> => {
-        const res = await axios.post(`${API_BASE}/auth/forgot-password`, { email });
+    sessions: async (): Promise<AuthSession[]> => {
+        const token = tokenStore.get();
+        const res = await axios.get(`${API_BASE}/auth/sessions`, { headers: { Authorization: `Bearer ${token}` } });
+        return res.data;
+    },
+    revokeSession: async (sessionId: string): Promise<void> => {
+        const token = tokenStore.get();
+        await axios.delete(`${API_BASE}/auth/sessions/${sessionId}`, { headers: { Authorization: `Bearer ${token}` } });
+    },
+    refresh: async (): Promise<LoginResponse> => {
+        const res = await axios.post(`${API_BASE}/auth/refresh`, {}, { withCredentials: true });
+        tokenStore.set(res.data.token);
+        return res.data;
+    },
+    forgotPassword: async (email: string, captchaToken: string, captchaPosition: number): Promise<ForgotPasswordResponse> => {
+        const res = await axios.post(`${API_BASE}/auth/forgot-password`, { email, captchaToken, captchaPosition });
         return res.data;
     },
     resetPassword: async (token: string, password: string): Promise<ResetPasswordResponse> => {
@@ -208,14 +226,14 @@ export const authService = {
         return res.data;
     },
     logout: async (): Promise<LogoutResponse> => {
-        const token = localStorage.getItem("token");
+        const token = tokenStore.get();
         if (token) {
             await axios.post(`${API_BASE}/auth/logout`, null, {
                 headers: { Authorization: `Bearer ${token}` },
+                withCredentials: true,
             });
         }
-        localStorage.removeItem("token");
-        localStorage.removeItem("refresh_token");
+        tokenStore.clear();
         localStorage.removeItem("user");
         return { message: "Logged out" };
     },

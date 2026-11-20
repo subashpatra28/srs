@@ -52,6 +52,7 @@ const menuItems: MenuItem[] = [
         children: [
             { id: 'all-users', label: 'All Users', icon: null, path: '/users', roles: ['admin'] },
             { id: 'add-user', label: 'Add User', icon: null, path: '/users/add', roles: ['admin'] },
+            { id: 'onboarding', label: 'Onboarding', icon: null, path: '/users/onboarding', roles: ['admin'] },
         ],
     },
     {
@@ -83,6 +84,9 @@ const menuItems: MenuItem[] = [
         children: [
             { id: 'change-password', label: 'Change Password', icon: null, path: '/settings/change-password' },
             { id: 'system-settings', label: 'System Settings', icon: null, path: '/settings/system', roles: ['admin'] },
+            { id: 'shift-management', label: 'Shift Management', icon: null, path: '/settings/shifts', roles: ['admin'] },
+            { id: 'asset-management', label: 'Asset Management', icon: null, path: '/settings/assets', roles: ['admin'] },
+            { id: 'document-expiry', label: 'Document Expiry', icon: null, path: '/settings/document-expiry', roles: ['admin'] },
             { id: 'audit-logs', label: 'Audit Logs', icon: null, path: '/settings/audit-logs', roles: ['admin'] },
         ],
     },

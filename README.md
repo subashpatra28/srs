@@ -2,7 +2,7 @@
 
 SRS is an employee-management application for attendance, leave, users, devices, notifications, reporting, and administration. It has a React/TypeScript/Vite frontend and a FastAPI/SQLAlchemy backend.
 
-The complete system documentation is in [docs/PROJECT_DOCUMENTATION.md](docs/PROJECT_DOCUMENTATION.md).
+Role-specific operating flows and verified access behavior are documented in [docs/USER_WORKFLOWS.md](docs/USER_WORKFLOWS.md).
 
 ## Quick start
 

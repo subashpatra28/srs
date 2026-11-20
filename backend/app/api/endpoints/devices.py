@@ -7,7 +7,9 @@ from app.core.permissions import require_permission
 from app.models.user import User
 from app.models.device import Device, DeviceLog
 from app.models.attendance import Attendance
+from app.models.audit import AuditLog
 from app.schemas.devices_schema import *
+from app.services.device_auth import hash_device_api_key
 
 router = APIRouter(prefix="/api/v1/devices", tags=["Devices"])
 
@@ -17,6 +19,7 @@ def to_out(d: Device) -> DeviceOut:
         location=d.location or "", status=d.status, apiKey=d.api_key or "",
         lastSync=d.last_sync.isoformat() if d.last_sync else None,
         createdAt=d.created_at.isoformat(), firmwareVersion=d.firmware_version, ip=d.ip_address
+        , latitude=d.latitude, longitude=d.longitude, geofenceRadiusMeters=d.geofence_radius_meters
     )
 
 @router.get("", response_model=list[DeviceOut])
@@ -34,12 +37,17 @@ def register_device(payload: DeviceFormData, admin: User = Depends(require_permi
     device = Device(
         device_id=payload.deviceId, device_name=payload.deviceName, type=payload.type,
         location=payload.location, ip_address=payload.ipAddress, status="Active",
-        api_key=secrets.token_hex(24) if payload.generateApiKey else None
+        latitude=payload.latitude, longitude=payload.longitude, geofence_radius_meters=payload.geofenceRadiusMeters,
+        api_key_hash=hash_device_api_key(api_key) if (api_key := (secrets.token_hex(24) if payload.generateApiKey else None)) else None
     )
     db.add(device)
+    db.add(AuditLog(user_id=admin.id, user_name=f"{admin.first_name} {admin.last_name}", user_role=admin.role,
+                    action="device.registered", table_affected="devices", details={"deviceId": payload.deviceId}))
     db.commit()
     db.refresh(device)
-    return to_out(device)
+    result = to_out(device)
+    result.apiKey = api_key or ""
+    return result
 
 @router.put("/{device_id}", response_model=DeviceOut)
 def update_device(device_id: int, payload: DeviceFormData, admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
@@ -50,6 +58,11 @@ def update_device(device_id: int, payload: DeviceFormData, admin: User = Depends
     device.type = payload.type
     device.location = payload.location
     device.ip_address = payload.ipAddress
+    device.latitude = payload.latitude
+    device.longitude = payload.longitude
+    device.geofence_radius_meters = payload.geofenceRadiusMeters
+    db.add(AuditLog(user_id=admin.id, user_name=f"{admin.first_name} {admin.last_name}", user_role=admin.role,
+                    action="device.updated", table_affected="devices", details={"deviceId": device.device_id}))
     db.commit()
     return to_out(device)
 
@@ -59,6 +72,8 @@ def toggle_device(device_id: int, admin: User = Depends(require_permission("devi
     if not device:
         raise HTTPException(404, "Device not found")
     device.status = "Inactive" if device.status == "Active" else "Active"
+    db.add(AuditLog(user_id=admin.id, user_name=f"{admin.first_name} {admin.last_name}", user_role=admin.role,
+                    action="device.status_changed", table_affected="devices", details={"deviceId": device.device_id, "status": device.status}))
     db.commit()
     return {"status": device.status}
 
@@ -69,6 +84,8 @@ def test_connection(device_id: int, admin: User = Depends(require_permission("de
         raise HTTPException(404, "Device not found")
     # Placeholder: actual ping/connectivity check happens in device adapter
     device.last_sync = datetime.utcnow()
+    db.add(AuditLog(user_id=admin.id, user_name=f"{admin.first_name} {admin.last_name}", user_role=admin.role,
+                    action="device.connection_tested", table_affected="devices", details={"deviceId": device.device_id}))
     db.commit()
     return {"status": "Connected", "lastSync": device.last_sync.isoformat()}
 
@@ -77,9 +94,13 @@ def regenerate_key(device_id: int, admin: User = Depends(require_permission("dev
     device = db.query(Device).get(device_id)
     if not device:
         raise HTTPException(404, "Device not found")
-    device.api_key = secrets.token_hex(24)
+    api_key = secrets.token_hex(24)
+    device.api_key = None
+    device.api_key_hash = hash_device_api_key(api_key)
+    db.add(AuditLog(user_id=admin.id, user_name=f"{admin.first_name} {admin.last_name}", user_role=admin.role,
+                    action="device.key_rotated", table_affected="devices", details={"deviceId": device.device_id}))
     db.commit()
-    return {"apiKey": device.api_key}
+    return {"apiKey": api_key}
 
 @router.get("/{device_id}/logs", response_model=list[DeviceLogOut])
 def device_logs(device_id: str, admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):

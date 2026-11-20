@@ -1,7 +1,7 @@
 // src/components/Dashboard/Leaves/MyLeavesPage.tsx
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { leaveService } from '../../../services/leaveService';
+import { leaveService, type LeaveCalendarEntry } from '../../../services/leaveService';
 import { LeaveRequest, LeaveBalance, LeaveStatus } from '../../../types/leaves.types';
 import { StatusBadge } from './components/StatusBadge';
 import { ApplyLeaveModal } from './ApplyLeaveModal';
@@ -17,18 +17,23 @@ export const MyLeavesPage: React.FC = () => {
         (location.state as { openApplyModal?: boolean })?.openApplyModal ?? false
     );
     const [loading, setLoading] = useState(true);
+    const [calendar, setCalendar] = useState<LeaveCalendarEntry[]>([]);
 
     // ✅ FIX: Define async function inside useEffect
     useEffect(() => {
         const loadData = async () => {
             setLoading(true);
             try {
-                const [balData, leaveData] = await Promise.all([
+                const today = new Date();
+                const start = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10);
+                const end = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().slice(0, 10);
+                const [balData, leaveData, calendarData] = await Promise.all([
                     leaveService.getBalance(),
-                    leaveService.getMyLeaves()
+                    leaveService.getMyLeaves(), leaveService.getCalendar(start, end)
                 ]);
                 setBalances(balData);
                 setLeaves(leaveData);
+                setCalendar(calendarData);
             } catch (error) {
                 console.error('Error loading leave data:', error);
             } finally {
@@ -83,6 +88,15 @@ export const MyLeavesPage: React.FC = () => {
                             </button>
                         ))}
                     </div>
+
+                    <section className="leave-calendar" aria-labelledby="leave-calendar-heading">
+                        <h3 id="leave-calendar-heading">This month’s leave calendar</h3>
+                        {calendar.length === 0 ? <p>No team leave in this month.</p> : calendar.map((entry) => (
+                            <div className="calendar-entry" key={entry.id}>
+                                <strong>{entry.employeeName}</strong><span>{entry.startDate} to {entry.endDate} · {entry.type} · {entry.status}</span>
+                            </div>
+                        ))}
+                    </section>
 
                     <div className="table-container">
                         <table>

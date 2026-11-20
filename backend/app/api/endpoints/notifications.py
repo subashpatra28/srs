@@ -1,5 +1,8 @@
 # app/api/endpoints/notifications.py
-from fastapi import APIRouter, Depends, HTTPException
+import json
+import time
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
@@ -48,14 +51,32 @@ def to_out(n: Notification) -> NotificationOut:
         message=n.message, isRead=n.is_read, createdAt=n.created_at.isoformat(),
         actionUrl=n.action_url, metadata=n.metadata_json)
 
+
+@router.get("/stream")
+def stream_notifications(duration: int = Query(30, ge=0, le=60), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Short-lived authenticated SSE stream; clients reconnect and retain polling fallback."""
+    def events():
+        last_id = db.query(Notification.id).filter(Notification.user_id == user.id).order_by(Notification.id.desc()).first()
+        cursor = last_id[0] if last_id else 0
+        started = time.monotonic()
+        yield ": connected\n\n"
+        while time.monotonic() - started < duration:
+            rows = db.query(Notification).filter(Notification.user_id == user.id, Notification.id > cursor).order_by(Notification.id).all()
+            for item in rows:
+                cursor = item.id
+                yield f"id: {item.id}\ndata: {json.dumps(to_out(item).model_dump(mode='json'))}\n\n"
+            time.sleep(1)
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
 @router.get("", response_model=list[NotificationOut])
 def list_notifications(type: str = None, status: str = None,
+                        limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0),
                         user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     q = db.query(Notification).filter(Notification.user_id == user.id)
     if type and type != "All": q = q.filter(Notification.type == type)
     if status == "Read": q = q.filter(Notification.is_read == True)
     if status == "Unread": q = q.filter(Notification.is_read == False)
-    return [to_out(n) for n in q.order_by(Notification.created_at.desc()).all()]
+    return [to_out(n) for n in q.order_by(Notification.created_at.desc()).offset(offset).limit(limit).all()]
 
 @router.get("/summary", response_model=NotificationSummaryOut)
 def summary(user: User = Depends(get_current_user), db: Session = Depends(get_db)):

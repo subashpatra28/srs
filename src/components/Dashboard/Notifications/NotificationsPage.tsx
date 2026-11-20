@@ -35,6 +35,16 @@ export const NotificationsPage: React.FC = () => {
     }, [filters]);
 
     useEffect(() => {
+        const controller = new AbortController();
+        notificationService.stream((incoming) => {
+            setNotifications((current) => current.some((item) => item.id === incoming.id) ? current : [incoming, ...current]);
+        }, controller.signal).catch((error: unknown) => {
+            if (!controller.signal.aborted) console.error('Notification stream unavailable; polling remains active:', error);
+        });
+        return () => controller.abort();
+    }, []);
+
+    useEffect(() => {
         notificationService.getPreferences().then(setPreferences).catch((error) => console.error('Error loading notification preferences:', error));
     }, []);
 

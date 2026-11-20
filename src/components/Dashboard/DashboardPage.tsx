@@ -14,11 +14,21 @@ import {
 } from "react-icons/fi";
 import { useAuth } from "../../context/useAuth";
 import { dashboardService } from "../../services/dashboardService";
+import { announcementService, type Announcement } from "../../services/announcementService";
 import type { DashboardData } from "../../types/dashboard.types";
 import StatCard from "./components/StatCard";
 import LeaveBalanceCard from "./components/LeaveBalanceCard";
 import AttendanceStatusBadge from "./components/AttendanceStatusBadge";
 import "./DashboardPage.css";
+import { userServices } from "../../services/userServices";
+
+type OrgNode = { id: number; name: string; role: string; department?: string | null; children: OrgNode[] };
+const OrgTree: React.FC<{ nodes: OrgNode[] }> = ({ nodes }) => <ul className="org-tree">
+    {nodes.map((node) => <li key={node.id}>
+        <div className="org-node"><strong>{node.name}</strong><span>{node.role}{node.department ? ` • ${node.department}` : ""}</span></div>
+        {node.children.length > 0 && <OrgTree nodes={node.children} />}
+    </li>)}
+</ul>;
 
 const getGreeting = (): string => {
     const hour = new Date().getHours();
@@ -41,13 +51,17 @@ const DashboardPage: React.FC = () => {
     const [data, setData] = useState<DashboardData | null>(null);
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [error, setError] = useState<string>("");
+    const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+    const [orgChart, setOrgChart] = useState<OrgNode[]>([]);
 
     useEffect(() => {
         const fetchDashboard = async (): Promise<void> => {
             try {
                 setIsLoading(true);
-                const result = await dashboardService.getDashboard();
+                const [result, notices] = await Promise.all([dashboardService.getDashboard(), announcementService.list()]);
                 setData(result);
+                setAnnouncements(notices);
+                if (user?.role !== "Employee") setOrgChart(await userServices.organizationChart() as unknown as OrgNode[]);
             } catch (err) {
                 console.error("Failed to load dashboard:", err);
                 setError("Unable to load dashboard data. Please try again.");
@@ -57,7 +71,7 @@ const DashboardPage: React.FC = () => {
         };
 
         fetchDashboard();
-    }, []);
+    }, [user?.role]);
 
     if (isLoading) {
         return (
@@ -109,6 +123,16 @@ const DashboardPage: React.FC = () => {
                     </button>
                 </div>
             </div>
+
+            {announcements.length > 0 && <section className="dashboard-section announcements-section">
+                <div className="dashboard-section-header"><h2>Announcements</h2></div>
+                {announcements.slice(0, 3).map((notice) => <article className="announcement-card" key={notice.id}><h3>{notice.title}</h3><p>{notice.body}</p><small>Published {notice.publishDate}</small></article>)}
+            </section>}
+
+            {user?.role !== "Employee" && orgChart.length > 0 && <section className="dashboard-section org-chart-section" aria-labelledby="org-chart-title">
+                <div className="dashboard-section-header"><h2 id="org-chart-title">Organization chart</h2><span>Scoped to your access</span></div>
+                <OrgTree nodes={orgChart} />
+            </section>}
 
             {/* ===== Quick Stats ===== */}
             <div className="dashboard-stats-grid">

@@ -13,6 +13,9 @@ class DeviceOut(BaseModel):
     createdAt: str
     firmwareVersion: Optional[str] = None
     ip: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    geofenceRadiusMeters: Optional[int] = None
 
 class DeviceFormData(BaseModel):
     deviceId: str
@@ -21,6 +24,9 @@ class DeviceFormData(BaseModel):
     location: str
     generateApiKey: bool = True
     ipAddress: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    geofenceRadiusMeters: Optional[int] = None
 
 class DeviceSummaryOut(BaseModel):
     totalDevices: int

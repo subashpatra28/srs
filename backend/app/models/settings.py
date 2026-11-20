@@ -17,4 +17,5 @@ class SystemSettings(Base):
     week_start_day = Column(String(10), default="Monday")
     overtime_enabled = Column(Boolean, default=False)
     overtime_rate = Column(Numeric(5,2), default=1.5)
+    leave_approval_levels = Column(Integer, nullable=False, default=1, server_default="1")
     updated_at = Column(TIMESTAMP, server_default=func.now(), onupdate=func.now())

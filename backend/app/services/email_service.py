@@ -17,8 +17,6 @@ class LoggingEmailProvider:
 
     def send_password_reset(self, recipient: str, reset_token: str) -> None:
         logger.info("Password reset requested for %s; token delivery is disabled in development", recipient)
-        if os.getenv("LOG_RESET_TOKEN", "false").lower() == "true":
-            logger.warning("Development reset link: /reset-password/%s", reset_token)
 
     def send_notification(self, recipient: str, subject: str, body: str) -> None:
         logger.info("Notification email queued for %s: %s", recipient, subject)

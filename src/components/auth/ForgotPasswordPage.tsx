@@ -4,12 +4,24 @@ import React, { useState, FormEvent, ChangeEvent } from "react";
 import { Link } from "react-router-dom";
 import { authService } from "../../services/authService";
 import AuthLayout from "./AuthLayout";
+import SliderCaptcha from "../common/SliderCaptcha";
 
 const ForgotPasswordPage: React.FC = () => {
     const [email, setEmail] = useState<string>("");
     const [error, setError] = useState<string>("");
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
     const [isSuccess, setIsSuccess] = useState<boolean>(false);
+    const [captchaToken, setCaptchaToken] = useState<string>("");
+    const [captchaTarget, setCaptchaTarget] = useState<number | null>(null);
+    const [captchaPosition, setCaptchaPosition] = useState<number>(0);
+    const [captchaVerified, setCaptchaVerified] = useState<boolean>(false);
+
+    React.useEffect(() => {
+        void authService.captcha().then((challenge) => {
+            setCaptchaToken(challenge.token);
+            setCaptchaTarget(challenge.target);
+        });
+    }, []);
 
     const validateEmail = (): boolean => {
         if (!email) {
@@ -33,11 +45,15 @@ const ForgotPasswordPage: React.FC = () => {
         setError("");
 
         if (!validateEmail()) return;
+        if (!captchaVerified || !captchaToken) {
+            setError("Please complete the security check");
+            return;
+        }
 
         setIsSubmitting(true);
 
         try {
-            await authService.forgotPassword(email);
+            await authService.forgotPassword(email, captchaToken, captchaPosition);
             setIsSuccess(true);
         } catch (err) {
             // Log internally for debugging; never show raw error details to the user
@@ -112,6 +128,16 @@ const ForgotPasswordPage: React.FC = () => {
                         disabled={isSubmitting}
                     />
                 </div>
+
+                {captchaTarget !== null && (
+                    <SliderCaptcha
+                        target={captchaTarget}
+                        onVerify={(verified, position) => {
+                            setCaptchaVerified(verified);
+                            if (position !== undefined) setCaptchaPosition(position);
+                        }}
+                    />
+                )}
 
                 <button
                     type="submit"

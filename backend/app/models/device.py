@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, TIMESTAMP, func
+from sqlalchemy import Column, Integer, String, TIMESTAMP, Float, func
 from sqlalchemy.dialects.postgresql import JSONB
 from app.core.database import Base
 
@@ -11,7 +11,11 @@ class Device(Base):
     location = Column(String(150))
     status = Column(String(20), default="Active")
     api_key = Column(String(255))
+    api_key_hash = Column(String(128), nullable=True)
     ip_address = Column(String(50))
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
+    geofence_radius_meters = Column(Integer, nullable=True)
     firmware_version = Column(String(30))
     last_sync = Column(TIMESTAMP)
     created_at = Column(TIMESTAMP, server_default=func.now())

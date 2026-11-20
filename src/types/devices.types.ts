@@ -15,6 +15,9 @@ export interface Device {
     createdAt: string;
     firmwareVersion?: string;
     ip?: string;
+    latitude?: number;
+    longitude?: number;
+    geofenceRadiusMeters?: number;
 }
 
 export interface DeviceFormData {
@@ -24,6 +27,9 @@ export interface DeviceFormData {
     location: string;
     generateApiKey: boolean;
     ipAddress?: string;
+    latitude?: number;
+    longitude?: number;
+    geofenceRadiusMeters?: number;
 }
 
 export interface DeviceLog {

@@ -28,4 +28,15 @@ describe('ProtectedRoute', () => {
 
     expect(screen.queryByText('Admin only')).not.toBeInTheDocument();
   });
+
+  it('allows backend-style capitalized roles for lowercase route declarations', () => {
+    authState.value = {
+      isAuthenticated: true,
+      loading: false,
+      user: { id: '1', employeeId: 'EMP1', email: 'admin@example.com', name: 'Admin', role: 'Admin' },
+    };
+    render(<MemoryRouter initialEntries={['/admin']}><ProtectedRoute allowedRoles={['admin']}><span>Admin only</span></ProtectedRoute></MemoryRouter>);
+
+    expect(screen.getByText('Admin only')).toBeInTheDocument();
+  });
 });

@@ -506,3 +506,6 @@
         align-self: flex-end;
     }
 }
+.holiday-entry, .holiday-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.holiday-entry input, .holiday-row span { flex: 1; }
+.holiday-row { border-top: 1px solid var(--border-color, #e5e7eb); padding-top: 10px; }

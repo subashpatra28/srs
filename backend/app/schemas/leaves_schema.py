@@ -6,6 +6,8 @@ class LeaveBalanceOut(BaseModel):
     total: float
     used: float
     remaining: float
+    carriedForward: float = 0
+    encashed: float = 0
 
 class LeaveRequestOut(BaseModel):
     id: str
@@ -32,6 +34,9 @@ class LeaveApplyRequest(BaseModel):
 class LeaveRejectRequest(BaseModel):
     rejectionReason: str
 
+class BulkLeaveApprovalRequest(BaseModel):
+    leaveIds: list[int]
+
 
 class LeaveTypeOut(BaseModel):
     code: str
@@ -39,6 +44,7 @@ class LeaveTypeOut(BaseModel):
     color: str
     defaultAllocation: int
     isActive: bool
+    carryForwardLimit: int = 0
 
 
 class LeaveTypeRequest(BaseModel):
@@ -47,3 +53,4 @@ class LeaveTypeRequest(BaseModel):
     color: str = "#3b82f6"
     defaultAllocation: int = 0
     isActive: bool = True
+    carryForwardLimit: int = 0

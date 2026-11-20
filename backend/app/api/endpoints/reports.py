@@ -7,9 +7,17 @@ from app.core.permissions import require_permission
 from app.models.user import User
 from app.models.attendance import Attendance
 from app.models.leave import LeaveApplication
+from app.models.audit import AuditLog
 from app.schemas.reports_schema import *
 
 router = APIRouter(prefix="/api/v1/reports", tags=["Reports"])
+
+
+def _visible_user_ids(manager: User, db: Session) -> list[int]:
+    query = db.query(User.id).filter(User.status == "Active")
+    if manager.role == "Manager":
+        query = query.filter(User.department == manager.department)
+    return [user_id for user_id, in query.all()]
 
 
 def report_range(time_range: str) -> tuple[date, date]:
@@ -22,8 +30,9 @@ def report_range(time_range: str) -> tuple[date, date]:
 @router.get("/attendance-summary", response_model=AttendanceSummaryOut)
 def attendance_summary(manager: User = Depends(require_permission("reports:read")), db: Session = Depends(get_db)):
     today = date.today()
-    total_employees = db.query(User).filter(User.status == "Active").count()
-    today_records = db.query(Attendance).filter(Attendance.date == today).all()
+    visible_ids = _visible_user_ids(manager, db)
+    total_employees = len(visible_ids)
+    today_records = db.query(Attendance).filter(Attendance.date == today, Attendance.user_id.in_(visible_ids)).all() if visible_ids else []
 
     present = sum(1 for a in today_records if a.status == "present")
     absent = sum(1 for a in today_records if a.status == "absent")
@@ -37,7 +46,8 @@ def attendance_summary(manager: User = Depends(require_permission("reports:read"
 
 @router.get("/departments", response_model=list[DepartmentStatsOut])
 def department_stats(manager: User = Depends(require_permission("reports:read")), db: Session = Depends(get_db)):
-    departments = [d[0] for d in db.query(User.department).distinct().all() if d[0]]
+    visible_ids = _visible_user_ids(manager, db)
+    departments = [d[0] for d in db.query(User.department).filter(User.id.in_(visible_ids)).distinct().all() if d[0]] if visible_ids else []
     results = []
     today = date.today()
     for dept in departments:
@@ -55,7 +65,8 @@ def department_stats(manager: User = Depends(require_permission("reports:read"))
 
 @router.get("/leave-report", response_model=LeaveReportOut)
 def leave_report(manager: User = Depends(require_permission("reports:read")), db: Session = Depends(get_db)):
-    all_leaves = db.query(LeaveApplication).all()
+    visible_ids = _visible_user_ids(manager, db)
+    all_leaves = db.query(LeaveApplication).filter(LeaveApplication.user_id.in_(visible_ids)).all() if visible_ids else []
     by_type = {"sick":0,"casual":0,"annual":0,"unpaid":0}
     for l in all_leaves:
         by_type[l.leave_type] += l.days
@@ -73,8 +84,9 @@ def leave_report(manager: User = Depends(require_permission("reports:read")), db
 @router.get("/attendance-chart", response_model=list[ChartDataOut])
 def attendance_chart(timeRange: str = "month", manager: User = Depends(require_permission("reports:read")), db: Session = Depends(get_db)):
     start, end = report_range(timeRange)
+    visible_ids = _visible_user_ids(manager, db)
     records = db.query(Attendance.date, Attendance.status, func.count(Attendance.id)).filter(
-        Attendance.date >= start, Attendance.date <= end
+        Attendance.date >= start, Attendance.date <= end, Attendance.user_id.in_(visible_ids)
     ).group_by(Attendance.date, Attendance.status).all()
     by_date: dict[date, int] = {}
     for record_date, status, count in records:
@@ -87,8 +99,9 @@ def attendance_chart(timeRange: str = "month", manager: User = Depends(require_p
 @router.get("/leave-chart", response_model=list[ChartDataOut])
 def leave_chart(timeRange: str = "month", manager: User = Depends(require_permission("reports:read")), db: Session = Depends(get_db)):
     start, end = report_range(timeRange)
+    visible_ids = _visible_user_ids(manager, db)
     rows = db.query(LeaveApplication.leave_type, func.sum(LeaveApplication.days)).filter(
-        LeaveApplication.start_date <= end, LeaveApplication.end_date >= start
+        LeaveApplication.start_date <= end, LeaveApplication.end_date >= start, LeaveApplication.user_id.in_(visible_ids)
     ).group_by(LeaveApplication.leave_type).all()
     return [ChartDataOut(label=leave_type, value=float(days or 0), color="#6366f1") for leave_type, days in rows]
 
@@ -96,6 +109,8 @@ def leave_chart(timeRange: str = "month", manager: User = Depends(require_permis
 @router.get("/employee-report", response_model=list[EmployeeReportOut])
 def employee_report(department: str | None = None, manager: User = Depends(require_permission("reports:read")), db: Session = Depends(get_db)):
     users_query = db.query(User).filter(User.status == "Active")
+    if manager.role == "Manager":
+        users_query = users_query.filter(User.department == manager.department)
     if department:
         users_query = users_query.filter(User.department == department)
     results = []
@@ -116,8 +131,16 @@ def employee_report(department: str | None = None, manager: User = Depends(requi
         ))
     return results
 
+def _masked_value(value: str | None, visible: int = 2) -> str:
+    if not value:
+        return ""
+    return value[:visible] + "*" * max(2, len(value) - visible)
+
+
 @router.get("/export")
-def export_report(format: str = "csv", reportType: str = "attendance", manager: User = Depends(require_permission("reports:read")), db: Session = Depends(get_db)):
+def export_report(format: str = "csv", reportType: str = "attendance", includePii: bool = False,
+                  startDate: str | None = None, endDate: str | None = None, department: str | None = None,
+                  manager: User = Depends(require_permission("reports:read")), db: Session = Depends(get_db)):
     import io
     import pandas as pd
     from fastapi.responses import StreamingResponse
@@ -126,14 +149,33 @@ def export_report(format: str = "csv", reportType: str = "attendance", manager: 
         raise HTTPException(400, "format must be csv, xlsx, or pdf")
     if reportType not in ("attendance", "payroll"):
         raise HTTPException(400, "reportType must be attendance or payroll")
+    if includePii and manager.role != "Admin":
+        raise HTTPException(403, "Only administrators may export unmasked employee identifiers")
 
-    records = db.query(Attendance).all()
+    try:
+        start = date.fromisoformat(startDate) if startDate else None
+        end = date.fromisoformat(endDate) if endDate else None
+    except ValueError as exc:
+        raise HTTPException(422, "startDate and endDate must use YYYY-MM-DD format") from exc
+    if start and end and start > end:
+        raise HTTPException(422, "startDate must not be after endDate")
+    if manager.role == "Manager":
+        department = manager.department
+    query = db.query(Attendance)
+    if start:
+        query = query.filter(Attendance.date >= start)
+    if end:
+        query = query.filter(Attendance.date <= end)
+    if department:
+        scoped_user_ids = db.query(User.id).filter(User.department == department).all()
+        query = query.filter(Attendance.user_id.in_([user_id for user_id, in scoped_user_ids]))
+    records = query.all()
     if reportType == "payroll":
         columns = ["employeeId", "employeeName", "date", "status", "workingHours"]
         employees = {employee.id: employee for employee in db.query(User).all()}
         rows = [{
-            "employeeId": employees[r.user_id].employee_id if r.user_id in employees else "",
-            "employeeName": f"{employees[r.user_id].first_name} {employees[r.user_id].last_name}" if r.user_id in employees else "",
+            "employeeId": (employees[r.user_id].employee_id if includePii else _masked_value(employees[r.user_id].employee_id)) if r.user_id in employees else "",
+            "employeeName": (f"{employees[r.user_id].first_name} {employees[r.user_id].last_name}" if includePii else _masked_value(employees[r.user_id].first_name) + " " + _masked_value(employees[r.user_id].last_name)) if r.user_id in employees else "",
             "date": r.date, "status": r.status, "workingHours": r.working_hours or "",
         } for r in records]
     else:
@@ -177,5 +219,9 @@ def export_report(format: str = "csv", reportType: str = "attendance", manager: 
         media_type = "application/pdf"
         filename = f"{reportType}-report.pdf"
 
+    db.add(AuditLog(user_id=manager.id, user_name=f"{manager.first_name} {manager.last_name}", user_role=manager.role,
+                    action="report.exported", table_affected="attendance",
+                    details={"reportType": reportType, "format": format}))
+    db.commit()
     return StreamingResponse(iter([content]), media_type=media_type,
         headers={"Content-Disposition": f"attachment; filename={filename}"})

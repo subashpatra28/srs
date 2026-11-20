@@ -1,7 +1,7 @@
 // src/components/Dashboard/Settings/SystemSettingsPage.tsx
 import React, { useEffect, useState } from 'react';
-import { settingsService } from '../../../services/settingsService';
-import { SystemSettings, TimezoneOption } from '../../../types/settings.types';
+import { settingsService, type Holiday } from '../../../services/settingsService';
+import { SystemSettings, TimezoneOption, NotificationDelivery, DataResidency } from '../../../types/settings.types';
 import './SystemSettingsPage.css';
 
 export const SystemSettingsPage: React.FC = () => {
@@ -11,6 +11,11 @@ export const SystemSettingsPage: React.FC = () => {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+    const [holidays, setHolidays] = useState<Holiday[]>([]);
+    const [holidayDate, setHolidayDate] = useState('');
+    const [holidayName, setHolidayName] = useState('');
+    const [deliveryFailures, setDeliveryFailures] = useState<NotificationDelivery[]>([]);
+    const [residency, setResidency] = useState<DataResidency | null>(null);
 
     useEffect(() => {
         const loadData = async () => {
@@ -19,12 +24,17 @@ export const SystemSettingsPage: React.FC = () => {
 
             try {
                 // ✅ Use correct method names
-                const [settingsData, timezoneData] = await Promise.all([
+                const [settingsData, timezoneData, holidayData, deliveryData, residencyData] = await Promise.all([
                     settingsService.getSettings(),
-                    settingsService.getTimezones(),
+                    settingsService.getTimezones(), settingsService.getHolidays(),
+                    settingsService.getNotificationDeliveries('failed'),
+                    settingsService.getDataResidency(),
                 ]);
                 setSettings(settingsData);
                 setTimezones(timezoneData);
+                setHolidays(holidayData);
+                setDeliveryFailures(deliveryData);
+                setResidency(residencyData);
             } catch (err) {
                 const errorMessage = err instanceof Error ? err.message : 'Failed to load settings';
                 console.error('Error loading settings:', err);
@@ -127,6 +137,15 @@ export const SystemSettingsPage: React.FC = () => {
 
     const dismissMessage = () => {
         setMessage(null);
+    };
+
+    const addHoliday = async () => {
+        if (!holidayDate || !holidayName.trim()) return;
+        try {
+            const holiday = await settingsService.createHoliday(holidayDate, holidayName.trim());
+            setHolidays((current) => [...current, holiday].sort((a, b) => a.date.localeCompare(b.date)));
+            setHolidayDate(''); setHolidayName('');
+        } catch { setMessage({ type: 'error', text: 'Unable to add holiday.' }); }
     };
 
     if (loading) {
@@ -390,7 +409,37 @@ export const SystemSettingsPage: React.FC = () => {
                                 />
                                 <small>e.g., 1.5 = 1.5x regular pay for overtime</small>
                             </div>
+
+                            <div className="form-group">
+                                <label htmlFor="leaveApprovalLevels">Leave Approval Levels</label>
+                                <select id="leaveApprovalLevels" name="leaveApprovalLevels" value={settings.leaveApprovalLevels ?? 1} onChange={handleChange}>
+                                    <option value={1}>One level — manager/admin</option>
+                                    <option value={2}>Two levels — manager then HR/Admin</option>
+                                </select>
+                                <small>Two-level approval stages manager decisions before final HR/Admin approval.</small>
+                            </div>
                         </div>
+                    </div>
+                </div>
+
+                <div className="settings-section">
+                    <div className="section-header"><h3>Failed Notification Deliveries</h3><p className="section-description">Recent SMS and push failures; message bodies are never displayed here.</p></div>
+                    <div className="section-body">
+                        {deliveryFailures.length === 0 ? <p>No failed SMS or push deliveries.</p> : deliveryFailures.slice(0, 10).map((delivery) => <div className="holiday-row" key={delivery.id}><span>{delivery.channel.toUpperCase()} · {delivery.provider} · {delivery.error || 'Failed'} · attempts: {delivery.attemptCount}</span></div>)}
+                    </div>
+                </div>
+
+                <div className="settings-section">
+                    <div className="section-header"><h3>Data Residency</h3><p className="section-description">Deployment region declared by the platform configuration.</p></div>
+                    <div className="section-body"><p><strong>{residency?.region || 'Unspecified'}</strong> — {residency?.configured ? 'configured' : 'not configured'} · policy: {residency?.policyStatus || 'unapproved'}</p><small>{residency?.enforcement || 'Infrastructure placement review required.'}</small></div>
+                </div>
+
+                {/* Notification Settings Section */}
+                <div className="settings-section">
+                    <div className="section-header"><h3>Holiday Calendar</h3><p className="section-description">Manage non-working dates used by attendance classification.</p></div>
+                    <div className="section-body holiday-manager">
+                        <div className="holiday-entry"><input type="date" value={holidayDate} onChange={(e) => setHolidayDate(e.target.value)} aria-label="Holiday date" /><input value={holidayName} onChange={(e) => setHolidayName(e.target.value)} placeholder="Holiday name" aria-label="Holiday name" /><button type="button" className="btn-secondary" onClick={() => void addHoliday()}>Add holiday</button></div>
+                        {holidays.map((holiday) => <div className="holiday-row" key={holiday.id}><span>{holiday.date} — {holiday.name}</span><button type="button" className="btn-secondary" onClick={() => void settingsService.deleteHoliday(holiday.id).then(() => setHolidays((current) => current.filter((item) => item.id !== holiday.id)))}>Remove</button></div>)}
                     </div>
                 </div>
 

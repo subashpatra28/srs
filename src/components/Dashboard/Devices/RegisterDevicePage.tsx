@@ -23,6 +23,9 @@ export const RegisterDevicePage: React.FC = () => {
         location: '',
         generateApiKey: true,
         ipAddress: '',
+        latitude: undefined,
+        longitude: undefined,
+        geofenceRadiusMeters: undefined,
     });
 
     useEffect(() => {
@@ -45,6 +48,9 @@ export const RegisterDevicePage: React.FC = () => {
                             location: device.location,
                             generateApiKey: false, // Don't generate API key on edit
                             ipAddress: device.ip || '',
+                            latitude: device.latitude,
+                            longitude: device.longitude,
+                            geofenceRadiusMeters: device.geofenceRadiusMeters,
                         });
                     } else {
                         setError('Device not found');
@@ -97,6 +103,24 @@ export const RegisterDevicePage: React.FC = () => {
                 setError('Invalid IP address format (e.g., 192.168.1.100)');
                 return false;
             }
+        }
+
+        const geofenceConfigured = formData.latitude !== undefined || formData.longitude !== undefined || formData.geofenceRadiusMeters !== undefined;
+        if (geofenceConfigured && (formData.latitude === undefined || formData.longitude === undefined || formData.geofenceRadiusMeters === undefined)) {
+            setError('Latitude, longitude, and radius are required together for a geofence');
+            return false;
+        }
+        if (formData.latitude !== undefined && (formData.latitude < -90 || formData.latitude > 90)) {
+            setError('Latitude must be between -90 and 90');
+            return false;
+        }
+        if (formData.longitude !== undefined && (formData.longitude < -180 || formData.longitude > 180)) {
+            setError('Longitude must be between -180 and 180');
+            return false;
+        }
+        if (formData.geofenceRadiusMeters !== undefined && formData.geofenceRadiusMeters <= 0) {
+            setError('Geofence radius must be greater than zero');
+            return false;
         }
 
         return true;
@@ -231,6 +255,22 @@ export const RegisterDevicePage: React.FC = () => {
                                 disabled={!!editId}
                                 title={editId ? 'Device ID cannot be changed' : ''}
                             />
+                        </div>
+
+                        <div className="form-group">
+                            <label htmlFor="latitude">Geofence Latitude</label>
+                            <input id="latitude" type="number" name="latitude" value={formData.latitude ?? ''} onChange={handleChange} min="-90" max="90" step="any" placeholder="e.g., 12.9716" />
+                        </div>
+
+                        <div className="form-group">
+                            <label htmlFor="longitude">Geofence Longitude</label>
+                            <input id="longitude" type="number" name="longitude" value={formData.longitude ?? ''} onChange={handleChange} min="-180" max="180" step="any" placeholder="e.g., 77.5946" />
+                        </div>
+
+                        <div className="form-group">
+                            <label htmlFor="geofenceRadiusMeters">Geofence Radius (meters)</label>
+                            <input id="geofenceRadiusMeters" type="number" name="geofenceRadiusMeters" value={formData.geofenceRadiusMeters ?? ''} onChange={handleChange} min="1" step="1" placeholder="e.g., 100" />
+                            <small className="form-hint">Leave all three fields empty to disable location validation.</small>
                         </div>
 
                         <div className="form-group">

@@ -13,6 +13,7 @@ export interface SystemSettings {
     weekStartDay: string;
     overtimeEnabled: boolean;
     overtimeRate: number;
+    leaveApprovalLevels?: number;
 }
 
 export interface AuditLog {
@@ -41,4 +42,24 @@ export type AuditActionType = 'CREATE' | 'UPDATE' | 'DELETE' | 'LOGIN' | 'LOGOUT
 export interface TimezoneOption {
     value: string;
     label: string;
+}
+
+export interface NotificationDelivery {
+    id: number;
+    userId: number;
+    channel: 'sms' | 'push';
+    recipient: string;
+    provider: string;
+    status: string;
+    error?: string;
+    attemptCount: number;
+    nextAttemptAt?: string;
+    createdAt?: string;
+}
+
+export interface DataResidency {
+    region: string;
+    configured: boolean;
+    enforcement: string;
+    policyStatus?: 'unapproved' | 'approved' | 'exception';
 }

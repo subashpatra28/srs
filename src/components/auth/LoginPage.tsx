@@ -3,9 +3,11 @@
 import React, { useState, type FormEvent, type ChangeEvent } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { FiMail, FiLock, FiEye, FiEyeOff, FiAlertCircle } from "react-icons/fi";
+import axios from "axios";
 import { useAuth } from "../../context/useAuth";
 import AuthLayout from "./AuthLayout";
 import SliderCaptcha from "../common/SliderCaptcha";
+import { authService } from "../../services/authService";
 import type { LoginFormData, LoginFormErrors } from "../../types/auth.types";
 import "./LoginPage.css";
 // import BugSquashCaptcha from "../common/BugSquashCaptcha";
@@ -26,6 +28,18 @@ const LoginPage: React.FC = () => {
     const [isCaptchaVerified, setIsCaptchaVerified] = useState<boolean>(false);
     const [captchaError, setCaptchaError] = useState<string>("");
     const [captchaKey, setCaptchaKey] = useState<number>(0);
+    const [captchaToken, setCaptchaToken] = useState<string>("");
+    const [captchaTarget, setCaptchaTarget] = useState<number | null>(null);
+    const [captchaPosition, setCaptchaPosition] = useState<number>(0);
+    const [mfaCode, setMfaCode] = useState<string>("");
+    const [mfaRequired, setMfaRequired] = useState<boolean>(false);
+
+    React.useEffect(() => {
+        void authService.captcha().then((challenge) => {
+            setCaptchaToken(challenge.token);
+            setCaptchaTarget(challenge.target);
+        });
+    }, []);
 
     const validateForm = (): boolean => {
         const newErrors: LoginFormErrors = {};
@@ -63,7 +77,7 @@ const LoginPage: React.FC = () => {
 
         const isFormValid = validateForm();
 
-        if (!isCaptchaVerified) {
+        if (!isCaptchaVerified || !captchaToken) {
             setCaptchaError("Please complete the security puzzle before continuing.");
         }
 
@@ -72,13 +86,21 @@ const LoginPage: React.FC = () => {
         setIsSubmitting(true);
 
         try {
-            await login(formData.email, formData.password, rememberMe);
+            await login(formData.email, formData.password, rememberMe, captchaToken, captchaPosition, mfaCode);
             navigate("/dashboard", { replace: true });
         } catch (err) {
             const message =
                 err instanceof Error ? err.message : "Login failed. Please try again.";
-            setServerError(message);
+            const responseStatus = axios.isAxiosError(err) ? err.response?.status : undefined;
+            if (responseStatus === 401 && message.toLowerCase().includes("mfa")) {
+                setMfaRequired(true);
+                setServerError("Enter the six-digit code from your authenticator app.");
+            } else {
+                setServerError(message);
+            }
             setIsCaptchaVerified(false);
+            setCaptchaToken("");
+            setCaptchaTarget(null);
             setCaptchaKey((k) => k + 1); // force captcha remount/reset
         } finally {
             setIsSubmitting(false);
@@ -119,6 +141,22 @@ const LoginPage: React.FC = () => {
                         </div>
                         {errors.email && <span className="field-error">{errors.email}</span>}
                     </div>
+
+                    {mfaRequired && (
+                        <div className="form-group">
+                            <label htmlFor="mfaCode">Authenticator code</label>
+                            <input
+                                id="mfaCode"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                value={mfaCode}
+                                onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                placeholder="123456"
+                                maxLength={6}
+                                disabled={isSubmitting}
+                            />
+                        </div>
+                    )}
 
                     <div className="form-group">
                         <label htmlFor="password">Password</label>
@@ -169,13 +207,15 @@ const LoginPage: React.FC = () => {
                     </div>
 
                     <div className="form-group">
-                        <SliderCaptcha
+                        {captchaTarget !== null && <SliderCaptcha
                             key={captchaKey}
-                            onVerify={(verified) => {
+                            target={captchaTarget}
+                            onVerify={(verified, position) => {
                                 setIsCaptchaVerified(verified);
+                                if (position !== undefined) setCaptchaPosition(position);
                                 if (verified) setCaptchaError("");
                             }}
-                        />
+                        />}
                         {/* <BugSquashCaptcha
                             key={captchaKey}
                             targetSquashes={3}

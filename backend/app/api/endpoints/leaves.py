@@ -1,11 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_admin
 from app.core.permissions import require_permission
 from app.models.user import User
 from app.models.leave import LeaveApplication, LeaveBalance, LeaveType
+from app.models.settings import SystemSettings
+from app.models.audit import AuditLog
 from app.services.notification_service import notification_enabled, send_notification_email
 from app.services.leave_rules import calculate_leave_days
 from app.models.notification import Notification   # ✅ NEW import
@@ -13,11 +16,15 @@ from app.schemas.leaves_schema import *
 
 router = APIRouter(prefix="/api/v1/leaves", tags=["Leaves"])
 
+def approval_levels(db: Session) -> int:
+    settings = db.query(SystemSettings).first()
+    return max(1, min(2, settings.leave_approval_levels if settings else 1))
+
 
 def leave_type_out(item: LeaveType) -> LeaveTypeOut:
     return LeaveTypeOut(
         code=item.code, label=item.label, color=item.color,
-        defaultAllocation=item.default_allocation, isActive=item.is_active,
+        defaultAllocation=item.default_allocation, isActive=item.is_active, carryForwardLimit=item.carry_forward_limit,
     )
 
 
@@ -27,7 +34,7 @@ def list_leave_types(_: User = Depends(get_current_user), db: Session = Depends(
 
 
 @router.post("/types", response_model=LeaveTypeOut)
-def create_leave_type(payload: LeaveTypeRequest, _: User = Depends(require_admin), db: Session = Depends(get_db)):
+def create_leave_type(payload: LeaveTypeRequest, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     code = payload.code.strip().lower()
     if not code or not code.replace("-", "").isalnum():
         raise HTTPException(422, "Leave type code may contain only letters, numbers, and hyphens")
@@ -36,8 +43,13 @@ def create_leave_type(payload: LeaveTypeRequest, _: User = Depends(require_admin
     item = LeaveType(
         code=code, label=payload.label.strip(), color=payload.color,
         default_allocation=payload.defaultAllocation, is_active=payload.isActive,
+        carry_forward_limit=max(0, payload.carryForwardLimit),
     )
     db.add(item)
+    db.flush()
+    db.add(AuditLog(user_id=admin.id, user_name=f"{admin.first_name} {admin.last_name}", user_role=admin.role,
+                    action="leave_type.created", table_affected="leave_types",
+                    details={"code": item.code, "label": item.label, "defaultAllocation": item.default_allocation, "carryForwardLimit": item.carry_forward_limit}))
     db.commit()
     db.refresh(item)
     return leave_type_out(item)
@@ -114,15 +126,37 @@ def notify_leave_decision(leave: LeaveApplication, emp: User, approver: User, db
 @router.get("/balance", response_model=list[LeaveBalanceOut])
 def my_balance(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     balances = db.query(LeaveBalance).filter(LeaveBalance.user_id == user.id, LeaveBalance.year == date.today().year).all()
-    return [LeaveBalanceOut(type=b.leave_type, total=float(b.total), used=float(b.used), remaining=float(b.total-b.used)) for b in balances]
+    return [LeaveBalanceOut(type=b.leave_type, total=float(b.total), used=float(b.used), remaining=float(b.total-b.used), carriedForward=float(b.carried_forward or 0), encashed=float(b.encashed or 0)) for b in balances]
+
+
+@router.post("/encash")
+def encash_leave(payload: dict, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    leave_type = str(payload.get("type", "")).strip().lower()
+    try:
+        days = float(payload.get("days", 0))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(422, "days must be numeric") from exc
+    if days <= 0:
+        raise HTTPException(422, "days must be positive")
+    balance = db.query(LeaveBalance).filter(LeaveBalance.user_id == user.id,
+        LeaveBalance.leave_type == leave_type, LeaveBalance.year == date.today().year).first()
+    requested_days = Decimal(str(days))
+    if not balance or requested_days > (balance.total - balance.used - balance.encashed):
+        raise HTTPException(400, "Insufficient balance for encashment")
+    balance.encashed += requested_days
+    db.add(AuditLog(user_id=user.id, user_name=f"{user.first_name} {user.last_name}", user_role=user.role,
+                    action="leave.encashed", table_affected="leave_balances",
+                    details={"type": leave_type, "days": float(requested_days), "year": date.today().year}))
+    db.commit()
+    return {"type": leave_type, "days": float(requested_days), "encashed": float(balance.encashed), "status": "Recorded for payroll"}
 
 
 @router.get("/me", response_model=list[LeaveRequestOut])
-def my_leaves(status: str = None, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def my_leaves(status: str = None, limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     q = db.query(LeaveApplication).filter(LeaveApplication.user_id == user.id)
     if status and status != "All":
         q = q.filter(LeaveApplication.status == status)
-    leaves = q.order_by(LeaveApplication.applied_date.desc()).all()
+    leaves = q.order_by(LeaveApplication.applied_date.desc()).offset(offset).limit(limit).all()
     out = []
     for l in leaves:
         approver = db.get(User, l.approver_id) if l.approver_id else None
@@ -179,25 +213,77 @@ def apply_leave(payload: LeaveApplyRequest, user: User = Depends(get_current_use
 
 
 @router.get("/pending", response_model=list[LeaveRequestOut])
-def pending_leaves(manager: User = Depends(require_permission("leave:approve")), db: Session = Depends(get_db)):
+def pending_leaves(limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0), manager: User = Depends(require_permission("leave:approve")), db: Session = Depends(get_db)):
     q = db.query(LeaveApplication, User).join(User, LeaveApplication.user_id == User.id)\
-        .filter(LeaveApplication.status == "Pending")
+        .filter(LeaveApplication.status.in_(["Pending", "Awaiting HR"]))
     if manager.role == "Manager":
         q = q.filter(User.department == manager.department)
-    return [to_out(l, u) for l, u in q.all()]
+    return [to_out(l, u) for l, u in q.offset(offset).limit(limit).all()]
 
 
 @router.get("/history", response_model=list[LeaveRequestOut])
-def leave_history(manager: User = Depends(require_permission("leave:approve")), db: Session = Depends(get_db)):
+def leave_history(limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0), manager: User = Depends(require_permission("leave:approve")), db: Session = Depends(get_db)):
     q = db.query(LeaveApplication, User).join(User, LeaveApplication.user_id == User.id)\
         .filter(LeaveApplication.status.in_(["Approved","Rejected"]))
     if manager.role == "Manager":
         q = q.filter(User.department == manager.department)
     results = []
-    for l, u in q.all():
+    for l, u in q.offset(offset).limit(limit).all():
         approver = db.get(User, l.approver_id) if l.approver_id else None
         results.append(to_out(l, u, approver))
     return results
+
+
+@router.get("/calendar")
+def leave_calendar(startDate: date, endDate: date, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Return leave ranges visible to the caller for calendar rendering."""
+    if endDate < startDate:
+        raise HTTPException(400, "endDate must be on or after startDate")
+    q = db.query(LeaveApplication, User).join(User, LeaveApplication.user_id == User.id).filter(
+        LeaveApplication.start_date <= endDate,
+        LeaveApplication.end_date >= startDate,
+        LeaveApplication.status.in_(["Pending", "Approved"]),
+    )
+    if user.role == "Employee":
+        q = q.filter(User.id == user.id)
+    elif user.role == "Manager":
+        q = q.filter(User.department == user.department)
+    return [{"id": l.id, "employeeId": employee.employee_id,
+             "employeeName": f"{employee.first_name} {employee.last_name}",
+             "type": l.leave_type, "startDate": l.start_date.isoformat(),
+             "endDate": l.end_date.isoformat(), "days": float(l.days), "status": l.status}
+            for l, employee in q.order_by(LeaveApplication.start_date).all()]
+
+
+@router.post("/bulk-approve")
+def bulk_approve_leaves(payload: BulkLeaveApprovalRequest, manager: User = Depends(require_permission("leave:approve")), db: Session = Depends(get_db)):
+    if not payload.leaveIds:
+        raise HTTPException(422, "leaveIds must not be empty")
+    applications = [db.get(LeaveApplication, leave_id) for leave_id in payload.leaveIds]
+    if any(item is None for item in applications):
+        raise HTTPException(404, "One or more leave requests were not found")
+    employees = {item.user_id: db.get(User, item.user_id) for item in applications}
+    for item in applications:
+        employee = employees[item.user_id]
+        if item.status != "Pending":
+            raise HTTPException(400, "Only pending leaves can be approved")
+        if not employee or (manager.role == "Manager" and manager.department != employee.department):
+            raise HTTPException(403, "Managers can only approve department leave")
+        if item.leave_type != "unpaid":
+            balance = db.query(LeaveBalance).filter(LeaveBalance.user_id == item.user_id,
+                LeaveBalance.leave_type == item.leave_type, LeaveBalance.year == date.today().year).first()
+            if not balance or balance.used + item.days > balance.total:
+                raise HTTPException(400, "Insufficient leave balance")
+    for item in applications:
+        item.status = "Approved"; item.approver_id = manager.id; item.approved_date = datetime.now(UTC)
+        if item.leave_type != "unpaid":
+            balance = db.query(LeaveBalance).filter(LeaveBalance.user_id == item.user_id,
+                LeaveBalance.leave_type == item.leave_type, LeaveBalance.year == date.today().year).first()
+            balance.used += item.days
+    db.commit()
+    for item in applications:
+        notify_leave_decision(item, employees[item.user_id], manager, db)
+    return {"approved": [item.id for item in applications]}
 
 
 @router.get("/{leave_id}", response_model=LeaveRequestOut)
@@ -219,13 +305,21 @@ def approve_leave(leave_id: int, manager: User = Depends(require_permission("lea
     l = db.get(LeaveApplication, leave_id)
     if not l:
         raise HTTPException(404, "Leave not found")
-    if l.status != "Pending":
+    if l.status not in ("Pending", "Awaiting HR"):
         raise HTTPException(400, "Only pending leaves can be approved")
     emp = db.get(User, l.user_id)
     if not emp:
         raise HTTPException(404, "Employee not found")
     if manager.role == "Manager" and manager.department != emp.department:
         raise HTTPException(403, "Managers can only approve department leave")
+
+    if manager.role == "Manager" and approval_levels(db) > 1:
+        l.status = "Awaiting HR"
+        l.approver_id = manager.id
+        l.approved_date = datetime.now(UTC)
+        db.commit()
+        notify_leave_decision(l, emp, manager, db)
+        return to_out(l, emp, manager)
 
     l.status = "Approved"
     l.approver_id = manager.id
@@ -253,7 +347,7 @@ def reject_leave(leave_id: int, payload: LeaveRejectRequest, manager: User = Dep
     l = db.get(LeaveApplication, leave_id)
     if not l:
         raise HTTPException(404, "Leave not found")
-    if l.status != "Pending":
+    if l.status not in ("Pending", "Awaiting HR"):
         raise HTTPException(400, "Only pending leaves can be rejected")
     emp = db.get(User, l.user_id)
     if not emp:

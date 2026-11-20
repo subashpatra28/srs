@@ -13,7 +13,8 @@ import type {
 } from "../types/reports.types";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL;
-const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
+import { tokenStore } from './tokenStore';
+const authHeader = () => ({ Authorization: `Bearer ${tokenStore.get()}` });
 
 export const reportsService = {
     // ✅ Get attendance summary

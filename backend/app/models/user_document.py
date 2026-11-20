@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, TIMESTAMP, ForeignKey, func
+from sqlalchemy import Column, Date, Integer, String, TIMESTAMP, ForeignKey, func
 from app.core.database import Base
 
 
@@ -11,4 +11,5 @@ class UserDocument(Base):
     stored_name = Column(String(255), nullable=False, unique=True)
     content_type = Column(String(100), nullable=False)
     size_bytes = Column(Integer, nullable=False)
+    expires_at = Column(Date, nullable=True)
     created_at = Column(TIMESTAMP, server_default=func.now())

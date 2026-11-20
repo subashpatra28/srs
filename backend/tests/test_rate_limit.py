@@ -57,3 +57,15 @@ def test_redis_rate_limit_provider_is_used(monkeypatch):
     assert not rate_limit.is_login_blocked("redis-user")
     rate_limit.record_login_failure("redis-user")
     assert rate_limit.is_login_blocked("redis-user")
+
+
+def test_global_request_rate_limit(monkeypatch):
+    monkeypatch.setattr(rate_limit, "GLOBAL_MAX_REQUESTS", 2)
+    monkeypatch.setattr(rate_limit, "GLOBAL_WINDOW_SECONDS", 900)
+    rate_limit._attempts.clear()
+
+    assert not rate_limit.is_request_rate_limited("client:/api/v1/reports")
+    rate_limit.record_request("client:/api/v1/reports")
+    assert not rate_limit.is_request_rate_limited("client:/api/v1/reports")
+    rate_limit.record_request("client:/api/v1/reports")
+    assert rate_limit.is_request_rate_limited("client:/api/v1/reports")

@@ -1,10 +1,13 @@
 // src/pages/Settings/ChangePassword.tsx
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiLock, FiEye, FiEyeOff, FiCheck } from 'react-icons/fi';
+import { FiLock, FiEye, FiEyeOff, FiCheck, FiMonitor } from 'react-icons/fi';
+import axios from 'axios';
+import { authService } from '../../services/authService';
 import './ChangePassword.css';
+import type { AuthSession } from '../../types/auth.types';
 
 type StrengthLevel = 'weak' | 'medium' | 'strong' | 'very-strong';
 
@@ -35,8 +38,23 @@ const ChangePassword = () => {
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
+    const [sessions, setSessions] = useState<AuthSession[]>([]);
+    const [sessionError, setSessionError] = useState('');
 
     const strength = useMemo(() => getPasswordStrength(newPassword), [newPassword]);
+
+    useEffect(() => {
+        void authService.sessions().then(setSessions).catch(() => setSessionError('Unable to load active sessions.'));
+    }, []);
+
+    const revokeSession = async (sessionId: string): Promise<void> => {
+        try {
+            await authService.revokeSession(sessionId);
+            setSessions((current) => current.filter((session) => session.id !== sessionId));
+        } catch {
+            setSessionError('Unable to revoke this session.');
+        }
+    };
 
     const validate = (): boolean => {
         const newErrors: Record<string, string> = {};
@@ -71,16 +89,17 @@ const ChangePassword = () => {
 
         setIsSubmitting(true);
         try {
-            // TODO: Replace with real API call
-            // await api.changePassword({ oldPassword, newPassword });
-            await new Promise((resolve) => setTimeout(resolve, 800));
+            await authService.changePassword(oldPassword, newPassword);
             setSuccessMsg('Password changed successfully!');
             setOldPassword('');
             setNewPassword('');
             setConfirmPassword('');
             setTimeout(() => navigate('/profile'), 1500);
-        } catch {
-            setErrors({ submit: 'Failed to change password. Please check your current password and try again.' });
+        } catch (error) {
+            const message = axios.isAxiosError(error)
+                ? error.response?.data?.detail || 'Failed to change password. Please try again.'
+                : 'Failed to change password. Please try again.';
+            setErrors({ submit: message });
         } finally {
             setIsSubmitting(false);
         }
@@ -190,6 +209,22 @@ const ChangePassword = () => {
                     </button>
                 </div>
             </form>
+            <section className="sessions-card" aria-labelledby="active-sessions-heading">
+                <h3 id="active-sessions-heading">Active sessions</h3>
+                <p>Review devices currently signed in to your account.</p>
+                {sessionError && <div className="form-error-banner">{sessionError}</div>}
+                {sessions.length === 0 && !sessionError && <span className="session-empty">No active sessions found.</span>}
+                {sessions.map((session) => (
+                    <div className="session-row" key={session.id}>
+                        <FiMonitor aria-hidden="true" />
+                        <div className="session-details">
+                            <strong>{session.userAgent || 'Unknown device'}</strong>
+                            <span>{session.ipAddress || 'Unknown IP'} · Last seen {new Date(session.lastSeenAt).toLocaleString()}</span>
+                        </div>
+                        <button type="button" className="btn-cancel" onClick={() => void revokeSession(session.id)}>Revoke</button>
+                    </div>
+                ))}
+            </section>
         </div>
     );
 };

@@ -5,21 +5,15 @@ import { FiCheck, FiRotateCcw } from "react-icons/fi";
 import "./SliderCaptcha.css";
 
 interface SliderCaptchaProps {
-    onVerify: (verified: boolean) => void;
+    target: number;
+    onVerify: (verified: boolean, position?: number) => void;
 }
 
 const TRACK_WIDTH = 320;
 const PIECE_WIDTH = 44;
 const TOLERANCE = 8;
 
-const getRandomTarget = (): number => {
-    const min = 130;
-    const max = TRACK_WIDTH - PIECE_WIDTH - 10;
-    return Math.floor(Math.random() * (max - min) + min);
-};
-
-const SliderCaptcha: React.FC<SliderCaptchaProps> = ({ onVerify }) => {
-    const [target, setTarget] = useState<number>(getRandomTarget());
+const SliderCaptcha: React.FC<SliderCaptchaProps> = ({ target, onVerify }) => {
     const [status, setStatus] = useState<"idle" | "dragging" | "success" | "error">("idle");
 
     // Refs drive the actual pixel position — avoids re-render per pixel moved
@@ -76,7 +70,7 @@ const SliderCaptcha: React.FC<SliderCaptchaProps> = ({ onVerify }) => {
             currentXRef.current = target;
             paint(target);
             setStatus("success");
-            onVerify(true);
+            onVerify(true, finalX);
         } else {
             setStatus("error");
             onVerify(false);
@@ -99,7 +93,6 @@ const SliderCaptcha: React.FC<SliderCaptchaProps> = ({ onVerify }) => {
     }, [handlePointerMove, handlePointerUp]);
 
     const handleReset = (): void => {
-        setTarget(getRandomTarget());
         currentXRef.current = 0;
         paint(0);
         setStatus("idle");

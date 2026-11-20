@@ -4,10 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../context/AuthProvider';
 import { AuthContext } from '../context/AuthContext';
 import { authService } from '../services/authService';
+import { tokenStore } from '../services/tokenStore';
 
 vi.mock('../services/authService', () => ({
   authService: {
     login: vi.fn(),
+    refresh: vi.fn().mockRejectedValue(new Error('No session')),
     logout: vi.fn().mockResolvedValue(undefined),
   },
 }));
@@ -26,7 +28,7 @@ function AuthProbe() {
 }
 
 describe('AuthProvider', () => {
-  it('stores the token under the shared service key after login', async () => {
+  it('keeps the access token in memory and stores only the user profile', async () => {
     vi.mocked(authService.login).mockResolvedValue({
       token: 'test-token',
       refreshToken: 'test-refresh-token',
@@ -37,8 +39,9 @@ describe('AuthProvider', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Login' }));
 
     await waitFor(() => expect(screen.getByText('signed-in')).toBeInTheDocument());
-    expect(localStorage.getItem('token')).toBe('test-token');
-    expect(localStorage.getItem('refresh_token')).toBe('test-refresh-token');
+    expect(tokenStore.get()).toBe('test-token');
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('refresh_token')).toBeNull();
     expect(localStorage.getItem('user')).toContain('user@example.com');
   });
 });

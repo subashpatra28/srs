@@ -245,3 +245,8 @@
         padding: 10px 12px;
     }
 }
+.leave-calendar { margin: 20px 0; padding: 16px; border: 1px solid var(--border-color, #e5e7eb); border-radius: 10px; background: var(--card-bg, #fff); }
+.leave-calendar h3 { margin: 0 0 10px; }
+.leave-calendar p { color: var(--text-secondary, #6b7280); font-size: 13px; }
+.calendar-entry { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border-color, #e5e7eb); font-size: 13px; }
+.calendar-entry span { color: var(--text-secondary, #6b7280); }

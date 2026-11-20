@@ -16,6 +16,8 @@ export interface User {
     phone: string;
     deviceEmpCode?: string;
     managerId?: string;
+    probationEndDate?: string | null;
+    probationStatus?: string;
     createdAt: string;
     lastLogin?: string;
 }

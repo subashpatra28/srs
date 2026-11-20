@@ -1,6 +1,11 @@
 from passlib.context import CryptContext
 from jose import jwt, JWTError
 from datetime import UTC, datetime, timedelta
+import base64
+import hashlib
+import hmac
+import struct
+import secrets
 from app.core.config import settings
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -26,6 +31,27 @@ def validate_password(password: str) -> str:
 
 def hash_password(p: str) -> str: return pwd_context.hash(p)
 def verify_password(p: str, h: str) -> bool: return pwd_context.verify(p, h)
+
+def generate_totp_secret() -> str:
+    return base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+
+def verify_totp(secret: str, code: str, timestamp: int | None = None) -> bool:
+    if not secret or not code or not code.isdigit() or len(code) != 6:
+        return False
+    now = int(datetime.now(UTC).timestamp()) if timestamp is None else timestamp
+    padded = secret + "=" * (-len(secret) % 8)
+    try:
+        key = base64.b32decode(padded, casefold=True)
+    except (ValueError, TypeError):
+        return False
+    counter = now // 30
+    for offset in (-1, 0, 1):
+        digest = hmac.new(key, struct.pack(">Q", counter + offset), hashlib.sha1).digest()
+        index = digest[-1] & 0x0F
+        value = (struct.unpack(">I", digest[index:index + 4])[0] & 0x7FFFFFFF) % 1_000_000
+        if hmac.compare_digest(f"{value:06d}", code):
+            return True
+    return False
 
 def create_access_token(data: dict):
     to_encode = data.copy()

@@ -2,9 +2,9 @@ import React, { useState, useEffect, type ReactNode } from "react";
 import { authService } from "../services/authService";
 import type { User, AuthContextType } from "../types/auth.types";
 import { AuthContext } from "./AuthContext";
+import { tokenStore } from "../services/tokenStore";
 
 // Keep storage keys aligned with the Axios service modules and authService.
-const TOKEN_KEY = "token";
 const USER_KEY = "user";
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -13,37 +13,38 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        const initAuth = (): void => {
+        const initAuth = async (): Promise<void> => {
             try {
-                const storedToken = localStorage.getItem(TOKEN_KEY);
                 const storedUser = localStorage.getItem(USER_KEY);
-
-                if (storedToken && storedUser) {
-                    setUser(JSON.parse(storedUser) as User);
-                }
-            } catch (err) {
-                console.error("Error initializing auth:", err);
-                localStorage.removeItem(TOKEN_KEY);
-                localStorage.removeItem(USER_KEY);
+                if (storedUser) setUser(JSON.parse(storedUser) as User);
+                const { user: refreshedUser } = await authService.refresh();
+                    setUser(refreshedUser);
+                    localStorage.setItem(USER_KEY, JSON.stringify(refreshedUser));
+            } catch {
+                    tokenStore.clear();
+                    localStorage.removeItem(USER_KEY);
+                    setUser(null);
             } finally {
                 setLoading(false);
             }
         };
 
-        initAuth();
+        void initAuth();
     }, []);
 
     const login = async (
         email: string,
         password: string,
-        rememberMe: boolean = false
+        rememberMe: boolean = false,
+        captchaToken: string = "",
+        captchaPosition: number = 0,
+        mfaCode: string = ""
     ): Promise<{ success: boolean }> => {
         setError(null);
         try {
-            const { token, refreshToken, user: userData } = await authService.login({ email, password });
+            const { token, user: userData } = await authService.login({ email, password, captchaToken, captchaPosition, mfaCode: mfaCode || undefined });
 
-            localStorage.setItem(TOKEN_KEY, token);
-            localStorage.setItem('refresh_token', refreshToken);
+            tokenStore.set(token);
             localStorage.setItem(USER_KEY, JSON.stringify(userData));
 
             if (rememberMe) {
@@ -66,7 +67,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         } catch (err) {
             console.error("Logout error:", err);
         } finally {
-            localStorage.removeItem(TOKEN_KEY);
+            tokenStore.clear();
             localStorage.removeItem(USER_KEY);
             localStorage.removeItem("remember_me");
             setUser(null);

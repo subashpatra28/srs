@@ -64,6 +64,9 @@
     color: #9ca3af;
     font-size: 1.05rem;
     pointer-events: none;
+    z-index: 1;
+    width: 17px;
+    height: 17px;
 }
 
 .input-with-icon input {
@@ -75,6 +78,7 @@
     background: #f9fafb;
     transition: all 0.15s ease;
     outline: none;
+    box-sizing: border-box;
 }
 
 .input-with-icon input:focus {
@@ -108,6 +112,9 @@
     align-items: center;
     padding: 0;
     font-size: 1.05rem;
+    width: 28px;
+    height: 28px;
+    justify-content: center;
 }
 
 .password-toggle:hover {

@@ -448,3 +448,15 @@
         justify-content: center;
     }
 }
+.announcements-section { margin-bottom: 20px; }
+.announcement-card { padding: 12px 0; border-top: 1px solid var(--border-color, #e5e7eb); }
+.announcement-card h3 { margin: 0 0 4px; font-size: 15px; }
+.announcement-card p { margin: 0 0 4px; color: var(--text-secondary, #6b7280); font-size: 13px; }
+.announcement-card small { color: var(--text-secondary, #9ca3af); font-size: 11px; }
+.org-chart-section { margin-top: 24px; }
+.org-tree, .org-tree ul { list-style: none; margin: 0; padding-left: 22px; }
+.org-tree > li { padding-left: 0; }
+.org-tree li { position: relative; padding: 8px 0 0 18px; border-left: 1px solid var(--border-color, #e5e7eb); }
+.org-tree li::before { content: ""; position: absolute; left: 0; top: 22px; width: 14px; border-top: 1px solid var(--border-color, #e5e7eb); }
+.org-node { display: inline-flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--border-color, #e5e7eb); border-radius: 8px; background: var(--card-bg, #fff); }
+.org-node span { font-size: 12px; color: var(--text-secondary, #6b7280); }

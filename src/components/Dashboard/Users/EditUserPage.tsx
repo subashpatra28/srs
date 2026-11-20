@@ -1,7 +1,7 @@
 // src/components/Dashboard/Users/EditUserPage.tsx
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { UserFormData } from '../../../types/users.types';
+import { User, UserFormData } from '../../../types/users.types';
 import './UserFormPage.css';
 import { userServices } from '../../../services/userServices';
 import axios from 'axios';
@@ -13,6 +13,10 @@ export const EditUserPage: React.FC = () => {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
     const [departments, setDepartments] = useState<string[]>([]);
+    const [allUsers, setAllUsers] = useState<User[]>([]);
+    const [managerId, setManagerId] = useState('');
+    const [probationEndDate, setProbationEndDate] = useState('');
+    const [probationStatus, setProbationStatus] = useState('Pending');
     const [formData, setFormData] = useState<UserFormData>({
         employeeId: '',
         email: '',
@@ -29,9 +33,10 @@ export const EditUserPage: React.FC = () => {
             if (!id) return;
             setLoading(true);
             try {
-                const [user, depts] = await Promise.all([
+                const [user, depts, users] = await Promise.all([
                     userServices.get(id),           // ✅ was getUserById(id)
                     userServices.getDepartments(),
+                    userServices.list(),
                 ]);
                 if (user) {
                     setFormData({
@@ -44,8 +49,12 @@ export const EditUserPage: React.FC = () => {
                         phone: user.phone || '',
                         deviceEmpCode: user.deviceEmpCode || '',
                     });
+                    setManagerId(user.managerId || '');
+                    setProbationEndDate(user.probationEndDate || '');
+                    setProbationStatus(user.probationStatus || 'Pending');
                 }
                 setDepartments(depts);
+                setAllUsers(users);
             } catch (error) {
                 console.error('Error loading user:', error);
                 setError('Failed to load user data');
@@ -82,6 +91,8 @@ export const EditUserPage: React.FC = () => {
         setSubmitting(true);
         try {
             await userServices.update(id, formData);   // ✅ was updateUser(id, formData)
+            await userServices.assignManager(id, managerId ? Number(managerId) : null);
+            await userServices.updateProbation(id, { endDate: probationEndDate || undefined, status: probationStatus });
             navigate('/users');
         } catch (err) {
             console.error('Error updating user:', err);
@@ -100,7 +111,7 @@ export const EditUserPage: React.FC = () => {
         if (window.confirm('Are you sure you want to reset this user password?')) {
             try {
                 const res = await userServices.resetPassword(id);   // ✅ now exists
-                alert(`Password reset successfully. Temporary password: ${res.temporaryPassword}`);
+                alert(res.message);
             } catch (error) {
                 console.error('Error resetting password:', error);
                 alert('Failed to reset password');
@@ -215,6 +226,28 @@ export const EditUserPage: React.FC = () => {
                     <div className="form-group">
                         <label>Attendance Device Code</label>
                         <input type="text" name="deviceEmpCode" value={formData.deviceEmpCode || ''} onChange={handleChange} placeholder="e.g., 301" />
+                    </div>
+
+                    <div className="form-group">
+                        <label htmlFor="managerId">Reporting Manager</label>
+                        <select id="managerId" value={managerId} onChange={(e) => setManagerId(e.target.value)}>
+                            <option value="">No manager</option>
+                            {allUsers.filter((candidate) => candidate.id !== id && candidate.role === 'Manager' && candidate.status === 'Active' && candidate.department === formData.department).map((candidate) => (
+                                <option key={candidate.id} value={candidate.id}>{candidate.firstName} {candidate.lastName}</option>
+                            ))}
+                        </select>
+                        <small>Only active managers in the same department are eligible.</small>
+                    </div>
+
+                    <div className="form-group">
+                        <label htmlFor="probationStatus">Probation status</label>
+                        <select id="probationStatus" value={probationStatus} onChange={(e) => setProbationStatus(e.target.value)}>
+                            <option value="Pending">Pending</option><option value="Confirmed">Confirmed</option><option value="Extended">Extended</option><option value="Failed">Failed</option>
+                        </select>
+                    </div>
+                    <div className="form-group">
+                        <label htmlFor="probationEndDate">Probation end date</label>
+                        <input id="probationEndDate" type="date" value={probationEndDate} onChange={(e) => setProbationEndDate(e.target.value)} />
                     </div>
                 </div>
 

@@ -1,14 +1,21 @@
-from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi import APIRouter, Depends, Query, HTTPException, Header
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date, datetime
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.core.permissions import require_permission
+from app.core.config import settings as app_settings
 from app.models.audit import AuditLog
 from app.models.user import User
 from app.models.attendance import Attendance
 from app.models.device import Device
+from app.models.holiday import Holiday
+from app.models.attendance_regularization import AttendanceRegularization
+from app.models.shift_assignment import ShiftAssignment
+from app.models.shift import Shift
+from app.services.geofence import within_geofence
+from app.services.device_auth import valid_device_api_key
 from app.schemas.attendance_schema import *
 from fastapi import UploadFile, File
 import tempfile, shutil
@@ -18,6 +25,85 @@ from app.services.notification_service import create_notification, send_notifica
 from app.core.permissions import require_permission
 
 router = APIRouter(prefix="/api/v1/attendance", tags=["Attendance"])
+
+
+def _regularization_out(item: AttendanceRegularization, employee: User) -> dict:
+    return {"id": item.id, "employeeId": employee.employee_id, "employeeName": f"{employee.first_name} {employee.last_name}",
+            "date": item.attendance_date.isoformat(), "checkIn": item.requested_check_in,
+            "checkOut": item.requested_check_out, "reason": item.reason, "status": item.status,
+            "reviewNote": item.review_note, "createdAt": item.created_at.isoformat() if item.created_at else None}
+
+
+@router.post("/regularization")
+def request_regularization(payload: dict, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    try:
+        requested_date = date.fromisoformat(payload["date"])
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(400, "date must use YYYY-MM-DD") from exc
+    reason = str(payload.get("reason", "")).strip()[:2000]
+    if not reason:
+        raise HTTPException(400, "reason is required")
+    existing = db.query(AttendanceRegularization).filter(AttendanceRegularization.user_id == user.id,
+                                                         AttendanceRegularization.attendance_date == requested_date,
+                                                         AttendanceRegularization.status == "Pending").first()
+    if existing:
+        return _regularization_out(existing, user)
+    item = AttendanceRegularization(user_id=user.id,
+        attendance_id=(db.query(Attendance.id).filter(Attendance.user_id == user.id, Attendance.date == requested_date).scalar()),
+        attendance_date=requested_date, requested_check_in=payload.get("checkIn"), requested_check_out=payload.get("checkOut"), reason=reason)
+    db.add(item)
+    db.add(AuditLog(user_id=user.id, user_name=f"{user.first_name} {user.last_name}", user_role=user.role,
+                    action="attendance.regularization_requested", table_affected="attendance_regularizations",
+                    details={"date": requested_date.isoformat()}))
+    db.commit(); db.refresh(item)
+    return _regularization_out(item, user)
+
+
+@router.get("/regularization/me")
+def my_regularizations(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return [_regularization_out(item, user) for item in db.query(AttendanceRegularization).filter(AttendanceRegularization.user_id == user.id).order_by(AttendanceRegularization.created_at.desc()).all()]
+
+
+@router.get("/regularization/pending")
+def pending_regularizations(manager: User = Depends(require_permission("attendance:correct")), db: Session = Depends(get_db)):
+    query = db.query(AttendanceRegularization, User).join(User, AttendanceRegularization.user_id == User.id).filter(AttendanceRegularization.status == "Pending")
+    if manager.role == "Manager":
+        query = query.filter(User.department == manager.department)
+    return [_regularization_out(item, employee) for item, employee in query.order_by(AttendanceRegularization.created_at).all()]
+
+
+@router.post("/regularization/{request_id}/review")
+def review_regularization(request_id: int, payload: dict, manager: User = Depends(require_permission("attendance:correct")), db: Session = Depends(get_db)):
+    item = db.get(AttendanceRegularization, request_id)
+    if not item or item.status != "Pending":
+        raise HTTPException(404, "Pending regularization request not found")
+    employee = db.get(User, item.user_id)
+    if manager.role == "Manager" and employee.department != manager.department:
+        raise HTTPException(403, "Managers can only review department attendance")
+    decision = payload.get("decision")
+    if decision not in {"Approved", "Rejected"}:
+        raise HTTPException(400, "decision must be Approved or Rejected")
+    if decision == "Approved":
+        record = db.get(Attendance, item.attendance_id) if item.attendance_id else None
+        if not record:
+            record = Attendance(user_id=item.user_id, date=item.attendance_date, status="present")
+            db.add(record); db.flush()
+        try:
+            check_in = datetime.strptime(item.requested_check_in, "%H:%M") if item.requested_check_in else None
+            check_out = datetime.strptime(item.requested_check_out, "%H:%M") if item.requested_check_out else None
+        except ValueError as exc:
+            raise HTTPException(400, "Requested times must use HH:MM format") from exc
+        record.check_in = datetime.combine(record.date, check_in.time()) if check_in else None
+        record.check_out = datetime.combine(record.date, check_out.time()) if check_out else None
+        record.status = "present"
+        record.remarks = f"Regularized: {item.reason}"
+        record.working_hours = calculate_working_hours(record.check_in, record.check_out)[0] if record.check_in and record.check_out else None
+    item.status = decision; item.reviewer_id = manager.id; item.review_note = str(payload.get("note", ""))[:2000] or None; item.reviewed_at = datetime.utcnow()
+    db.add(AuditLog(user_id=manager.id, user_name=f"{manager.first_name} {manager.last_name}", user_role=manager.role,
+                    action="attendance.regularization_reviewed", table_affected="attendance_regularizations",
+                    details={"requestId": request_id, "decision": decision}))
+    db.commit()
+    return _regularization_out(item, employee)
 
 STATUS_COLORS = {"present":"#10b981","absent":"#ef4444","late":"#f59e0b",
                   "half-day":"#8b5cf6","on-leave":"#3b82f6","holiday":"#6b7280","weekend":"#9ca3af"}
@@ -34,18 +120,20 @@ def record_to_out(a: Attendance, emp: User) -> AttendanceRecordOut:
 @router.get("/me", response_model=list[AttendanceRecordOut])
 def my_attendance(
     fromDate: Optional[date] = None, toDate: Optional[date] = None,
+    limit: int = Query(100, ge=1, le=1000), offset: int = Query(0, ge=0),
     user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     q = db.query(Attendance).filter(Attendance.user_id == user.id)
     if fromDate: q = q.filter(Attendance.date >= fromDate)
     if toDate: q = q.filter(Attendance.date <= toDate)
-    records = q.order_by(Attendance.date.desc()).all()
+    records = q.order_by(Attendance.date.desc()).offset(offset).limit(limit).all()
     return [record_to_out(a, user) for a in records]
 
 @router.get("/team", response_model=list[AttendanceRecordOut])
 def team_attendance(
     fromDate: Optional[date] = None, toDate: Optional[date] = None,
     employeeId: Optional[str] = None, departmentId: Optional[str] = None,
+    limit: int = Query(100, ge=1, le=1000), offset: int = Query(0, ge=0),
     manager: User = Depends(require_permission("attendance:read:team")), db: Session = Depends(get_db)
 ):
     q = db.query(Attendance, User).join(User, Attendance.user_id == User.id)
@@ -58,7 +146,7 @@ def team_attendance(
     if fromDate: q = q.filter(Attendance.date >= fromDate)
     if toDate: q = q.filter(Attendance.date <= toDate)
 
-    return [record_to_out(a, u) for a, u in q.all()]
+    return [record_to_out(a, u) for a, u in q.order_by(Attendance.date.desc()).offset(offset).limit(limit).all()]
 
 @router.get("/reports", response_model=ReportDataOut)
 def attendance_reports(
@@ -165,12 +253,16 @@ def correct_attendance(
 
 # ---------- DEVICE INTEGRATION ENDPOINT (called by attendance device, not React) ----------
 @router.post("/integration/events")
-def record_event(payload: CheckEventRequest, db: Session = Depends(get_db)):
+def record_event(payload: CheckEventRequest, x_device_api_key: Optional[str] = Header(default=None), db: Session = Depends(get_db)):
     if payload.eventType not in ("IN", "OUT"):
         raise HTTPException(400, "eventType must be IN or OUT")
     device = db.query(Device).filter(Device.device_id == payload.deviceId, Device.status == "Active").first()
     if not device:
         raise HTTPException(401, "Unknown or inactive device")
+    if not valid_device_api_key(device.api_key, x_device_api_key, device.api_key_hash):
+        raise HTTPException(401, "Invalid device API key")
+    if not within_geofence(device, payload.latitude, payload.longitude):
+        raise HTTPException(403, "Attendance event is outside the device geofence")
 
     emp = db.query(User).filter(User.employee_id == payload.employeeId).first()
     if not emp:
@@ -181,7 +273,14 @@ def record_event(payload: CheckEventRequest, db: Session = Depends(get_db)):
 
     if payload.eventType == "IN":
         if not record:
-            status = classify_check_in(payload.timestamp)
+            holidays = {item.holiday_date for item in db.query(Holiday).all()}
+            assignment = db.query(ShiftAssignment).filter(ShiftAssignment.user_id == emp.id,
+                ShiftAssignment.effective_from <= att_date,
+                (ShiftAssignment.effective_to.is_(None) | (ShiftAssignment.effective_to >= att_date))).order_by(ShiftAssignment.effective_from.desc()).first()
+            shift = db.get(Shift, assignment.shift_id) if assignment else None
+            status = classify_check_in(payload.timestamp, holidays,
+                                       shift.start_time if shift else None,
+                                       shift.grace_minutes if shift else 0)
             record = Attendance(user_id=emp.id, date=att_date, check_in=payload.timestamp,
                                  status=status, device_id=device.device_id)
             db.add(record)
@@ -192,6 +291,24 @@ def record_event(payload: CheckEventRequest, db: Session = Depends(get_db)):
                 record.working_hours, duration_status = calculate_working_hours(
                     record.check_in, record.check_out
                 )
+                assignment = db.query(ShiftAssignment).filter(ShiftAssignment.user_id == emp.id,
+                    ShiftAssignment.effective_from <= att_date,
+                    (ShiftAssignment.effective_to.is_(None) | (ShiftAssignment.effective_to >= att_date))).order_by(ShiftAssignment.effective_from.desc()).first()
+                shift = db.get(Shift, assignment.shift_id) if assignment else None
+                scheduled_minutes = None
+                if shift:
+                    scheduled_minutes = int((datetime.combine(att_date, shift.end_time) - datetime.combine(att_date, shift.start_time)).total_seconds() // 60)
+                    if scheduled_minutes < 0:
+                        scheduled_minutes += 24 * 60
+                # Keep the structured overtime annotation on the attendance row.
+                if scheduled_minutes is not None:
+                    from app.services.attendance_rules import overtime_minutes
+                    extra_minutes = overtime_minutes(record.check_in, record.check_out, scheduled_minutes,
+                                                     minimum_minutes=app_settings.OVERTIME_MIN_MINUTES,
+                                                     maximum_minutes=app_settings.OVERTIME_MAX_MINUTES,
+                                                     rounding_minutes=app_settings.OVERTIME_ROUNDING_MINUTES)
+                    if extra_minutes:
+                        record.remarks = (record.remarks or "").replace("; overtime", "") + f"; overtime {extra_minutes // 60}h {extra_minutes % 60}m"
                 if duration_status == "half-day":
                     record.status = duration_status
                 early_minutes = early_departure_minutes(record.check_out)

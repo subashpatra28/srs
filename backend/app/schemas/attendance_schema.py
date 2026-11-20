@@ -38,6 +38,8 @@ class CheckEventRequest(BaseModel):
     employeeId: str
     eventType: str   # "IN" | "OUT"
     timestamp: datetime
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
 
 
 class AttendanceCorrectionRequest(BaseModel):

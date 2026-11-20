@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 import pytest
 
-from app.core.security import create_access_token, decode_token, hash_password, verify_password
+from app.core.security import create_access_token, decode_token, hash_password, verify_password, generate_totp_secret, verify_totp
 from app.core.config import Settings
 from pydantic import ValidationError
 
@@ -47,3 +47,24 @@ def test_reset_token_keeps_its_purpose_claim():
 
     assert payload is not None
     assert payload["purpose"] == "reset"
+
+
+def test_logging_email_provider_never_logs_reset_token(monkeypatch, caplog):
+    from app.services.email_service import LoggingEmailProvider
+    monkeypatch.setenv("LOG_RESET_TOKEN", "true")
+    token = "secret-reset-token"
+    with caplog.at_level("INFO", logger="srs.email"):
+        LoggingEmailProvider().send_password_reset("employee@example.com", token)
+    assert token not in caplog.text
+
+
+def test_totp_secret_accepts_current_code_and_rejects_invalid_code():
+    secret = generate_totp_secret()
+    timestamp = 1_700_000_000
+    import base64, hashlib, hmac, struct
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    digest = hmac.new(key, struct.pack(">Q", timestamp // 30), hashlib.sha1).digest()
+    index = digest[-1] & 0x0F
+    value = (struct.unpack(">I", digest[index:index + 4])[0] & 0x7FFFFFFF) % 1_000_000
+    assert verify_totp(secret, f"{value:06d}", timestamp)
+    assert not verify_totp(secret, "000000", timestamp)

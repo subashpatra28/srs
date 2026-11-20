@@ -190,7 +190,8 @@ import axios from "axios";
 import type { User, UserFormData, UserFilters, UserSummary } from "../types/users.types";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL;
-const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
+import { tokenStore } from './tokenStore';
+const authHeader = () => ({ Authorization: `Bearer ${tokenStore.get()}` });
 
 export const userServices = {
     list: async (filters?: UserFilters): Promise<User[]> => {
@@ -225,7 +226,7 @@ export const userServices = {
         const res = await axios.put(`${API_BASE}/users/${id}/toggle-status`, null, { headers: authHeader() });
         return res.data;
     },
-    resetPassword: async (id: string): Promise<{ message: string; temporaryPassword?: string }> => {  // ✅ new
+    resetPassword: async (id: string): Promise<{ message: string }> => {
         const res = await axios.post(`${API_BASE}/users/${id}/reset-password`, null, { headers: authHeader() });
         return res.data;
     },
@@ -257,6 +258,54 @@ export const userServices = {
     },
     initializeLeaveBalance: async (id: string): Promise<{ message: string }> => {
         const res = await axios.post(`${API_BASE}/users/${id}/initialize-leave-balance`, null, { headers: authHeader() });
+        return res.data;
+    },
+    exportMyData: async (): Promise<Record<string, unknown>> => {
+        const res = await axios.get(`${API_BASE}/users/me/data-export`, { headers: authHeader() });
+        return res.data;
+    },
+    requestErasure: async (reason?: string): Promise<{ id: number; status: string }> => {
+        const res = await axios.post(`${API_BASE}/users/me/erasure-request`, { reason: reason || '' }, { headers: authHeader() });
+        return res.data;
+    },
+    getConsents: async (): Promise<Array<{ type: string; policyVersion: string; granted: boolean; grantedAt?: string | null }>> => {
+        const res = await axios.get(`${API_BASE}/users/me/consents`, { headers: authHeader() });
+        return res.data;
+    },
+    updateConsent: async (type: string, granted: boolean, policyVersion = '1.0') => {
+        const res = await axios.put(`${API_BASE}/users/me/consents/${type}`, { granted, policyVersion }, { headers: authHeader() });
+        return res.data;
+    },
+    onboarding: {
+        mine: async (): Promise<Array<Record<string, unknown>>> => {
+            const res = await axios.get(`${API_BASE}/onboarding/me`, { headers: authHeader() });
+            return res.data;
+        },
+        update: async (taskId: number, status: string): Promise<Record<string, unknown>> => {
+            const res = await axios.patch(`${API_BASE}/onboarding/me/${taskId}`, { status }, { headers: authHeader() });
+            return res.data;
+        },
+        create: async (data: { userId: number; title: string; category?: string; dueDate?: string; notes?: string }) => {
+            const res = await axios.post(`${API_BASE}/onboarding`, data, { headers: authHeader() });
+            return res.data;
+        },
+        list: async (userId?: number): Promise<Array<Record<string, unknown>>> => {
+            const res = await axios.get(`${API_BASE}/onboarding`, { headers: authHeader(), params: userId ? { user_id: userId } : undefined });
+            return res.data;
+        },
+        templates: {
+            list: async (): Promise<Array<{ id: number; name: string; tasks: Array<{ title: string; category?: string }> }>> => (await axios.get(`${API_BASE}/onboarding/templates`, { headers: authHeader() })).data,
+            create: async (name: string, tasks: Array<{ title: string; category?: string }>) => (await axios.post(`${API_BASE}/onboarding/templates`, { name, tasks }, { headers: authHeader() })).data,
+            update: async (id: number, name: string, tasks: Array<{ title: string; category?: string }>) => (await axios.put(`${API_BASE}/onboarding/templates/${id}`, { name, tasks }, { headers: authHeader() })).data,
+            apply: async (templateId: number, userId: number) => (await axios.post(`${API_BASE}/onboarding/templates/${templateId}/apply/${userId}`, null, { headers: authHeader() })).data,
+        },
+    },
+    organizationChart: async (): Promise<Array<Record<string, unknown>>> => {
+        const res = await axios.get(`${API_BASE}/users/org-chart`, { headers: authHeader() });
+        return res.data;
+    },
+    updateProbation: async (id: string, data: { endDate?: string; status: string }) => {
+        const res = await axios.put(`${API_BASE}/users/${id}/probation`, data, { headers: authHeader() });
         return res.data;
     },
 };

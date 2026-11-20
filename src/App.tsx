@@ -35,11 +35,17 @@ import { ServerErrorPage } from './components/Error/ServerErrorPage';
 import { UnauthorizedPage } from './components/Error/UnauthorizedPage';
 import { NotificationsPage } from './components/Dashboard/Notifications/NotificationsPage';
 import { AttendanceImportPage } from './components/Dashboard/Attendance/AttendanceImportPage';
+import OnboardingAdminPage from './components/Dashboard/Users/OnboardingAdminPage';
+import ShiftManagementPage from './components/Dashboard/Settings/ShiftManagementPage';
+import AssetManagementPage from './components/Dashboard/Settings/AssetManagementPage';
+import DocumentExpiryPage from './components/Dashboard/Settings/DocumentExpiryPage';
+import ActionCommentDialog from './components/common/ActionCommentDialog';
 
 const App: React.FC = () => {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <ActionCommentDialog />
         <Routes>
           {/* Public Auth Routes */}
           <Route path="/login" element={
@@ -157,6 +163,11 @@ const App: React.FC = () => {
               </DashboardLayout>
             </ProtectedRoute>
           } />
+          <Route path="/users/onboarding" element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <DashboardLayout><OnboardingAdminPage /></DashboardLayout>
+            </ProtectedRoute>
+          } />
           <Route path="/devices" element={
             <ProtectedRoute allowedRoles={['admin']}>
               <DashboardLayout>
@@ -202,6 +213,9 @@ const App: React.FC = () => {
               </DashboardLayout>
             </ProtectedRoute>
           } />
+          <Route path="/settings/shifts" element={<ProtectedRoute allowedRoles={['admin']}><DashboardLayout><ShiftManagementPage /></DashboardLayout></ProtectedRoute>} />
+          <Route path="/settings/assets" element={<ProtectedRoute allowedRoles={['admin']}><DashboardLayout><AssetManagementPage /></DashboardLayout></ProtectedRoute>} />
+          <Route path="/settings/document-expiry" element={<ProtectedRoute allowedRoles={['admin']}><DashboardLayout><DocumentExpiryPage /></DashboardLayout></ProtectedRoute>} />
 
           <Route path="/settings/audit-logs" element={
             <ProtectedRoute allowedRoles={['admin']}>

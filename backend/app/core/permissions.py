@@ -11,7 +11,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "attendance:read:team", "attendance:correct", "leave:approve",
     },
     "Manager": {
-        "departments:read", "attendance:read", "attendance:read:team", "attendance:correct", "leave:approve",
+        "departments:read", "reports:read", "users:read", "attendance:read", "attendance:read:team", "attendance:correct", "leave:approve",
     },
     "Employee": {
         "attendance:read:self", "leave:request", "notifications:manage:self",

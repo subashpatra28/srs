@@ -1,11 +1,19 @@
 
 import axios from "axios";
-import type { SystemSettings, AuditLog, AuditLogFilters, TimezoneOption } from "../types/settings.types";
+import type { SystemSettings, AuditLog, AuditLogFilters, TimezoneOption, NotificationDelivery, DataResidency } from "../types/settings.types";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL;
-const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
+import { tokenStore } from './tokenStore';
+const authHeader = () => ({ Authorization: `Bearer ${tokenStore.get()}` });
+
+export interface Holiday { id: number; date: string; name: string; }
 
 export const settingsService = {
+    getNotificationDeliveries: async (status?: string): Promise<NotificationDelivery[]> => (await axios.get(`${API_BASE}/settings/notification-deliveries`, { headers: authHeader(), params: { status } })).data,
+    getDataResidency: async (): Promise<DataResidency> => (await axios.get(`${API_BASE}/settings/data-residency`, { headers: authHeader() })).data,
+    getHolidays: async (): Promise<Holiday[]> => (await axios.get(`${API_BASE}/settings/holidays`, { headers: authHeader() })).data,
+    createHoliday: async (date: string, name: string): Promise<Holiday> => (await axios.post(`${API_BASE}/settings/holidays`, { date, name }, { headers: authHeader() })).data,
+    deleteHoliday: async (id: number): Promise<void> => { await axios.delete(`${API_BASE}/settings/holidays/${id}`, { headers: authHeader() }); },
     // ✅ Get system settings
     getSystemSettings: async (): Promise<SystemSettings> => {
         try {

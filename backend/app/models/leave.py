@@ -9,6 +9,8 @@ class LeaveBalance(Base):
     total = Column(Numeric(6, 2), default=0)
     used = Column(Numeric(6, 2), default=0)
     year = Column(Integer, nullable=False)
+    carried_forward = Column(Numeric(6, 2), default=0, nullable=False, server_default="0")
+    encashed = Column(Numeric(6, 2), default=0, nullable=False, server_default="0")
     __table_args__ = (UniqueConstraint("user_id","leave_type","year"),)
 
     @property
@@ -38,4 +40,5 @@ class LeaveType(Base):
     label = Column(String(50), nullable=False)
     color = Column(String(20), default="#3b82f6")
     default_allocation = Column(Integer, default=0)
+    carry_forward_limit = Column(Integer, default=0, nullable=False, server_default="0")
     is_active = Column(Boolean, default=True)

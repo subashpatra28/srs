@@ -1,4 +1,5 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, field_validator
+from app.core.security import validate_password
 from typing import Optional
 
 class UserOut(BaseModel):
@@ -13,6 +14,8 @@ class UserOut(BaseModel):
     phone: Optional[str]
     deviceEmpCode: Optional[str] = None
     managerId: Optional[str] = None
+    probationEndDate: Optional[str] = None
+    probationStatus: str = "Pending"
     createdAt: str
     lastLogin: Optional[str] = None
 
@@ -26,6 +29,14 @@ class UserFormData(BaseModel):
     phone: str
     deviceEmpCode: Optional[str] = None
     password: Optional[str] = None
+
+class PasswordUpdateRequest(BaseModel):
+    newPassword: str
+
+    @field_validator("newPassword")
+    @classmethod
+    def password_policy(cls, value: str) -> str:
+        return validate_password(value)
 
 
 class ManagerAssignment(BaseModel):

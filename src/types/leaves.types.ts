@@ -9,6 +9,8 @@ export interface LeaveBalance {
     total: number;
     used: number;
     remaining: number;
+    carriedForward?: number;
+    encashed?: number;
 }
 
 export interface LeaveRequest {

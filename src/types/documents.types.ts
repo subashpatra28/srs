@@ -4,4 +4,5 @@ export interface UserDocument {
     contentType: string;
     sizeBytes: number;
     createdAt: string | null;
+    expiresAt?: string | null;
 }

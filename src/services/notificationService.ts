@@ -136,9 +136,28 @@ import axios from "axios";
 import type { Notification, NotificationFilters, NotificationSummary, NotificationPreferences } from "../types/notifications.types";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL;
-const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
+import { tokenStore } from './tokenStore';
+const authHeader = () => ({ Authorization: `Bearer ${tokenStore.get()}` });
 
 export const notificationService = {
+    stream: async (onNotification: (notification: Notification) => void, signal: AbortSignal): Promise<void> => {
+        const response = await fetch(`${API_BASE}/notifications/stream?duration=30`, { headers: authHeader(), signal });
+        if (!response.ok || !response.body) throw new Error(`Notification stream failed: ${response.status}`);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (!signal.aborted) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const events = buffer.split('\n\n');
+            buffer = events.pop() || '';
+            events.forEach((event) => {
+                const data = event.split('\n').find((line) => line.startsWith('data: '))?.slice(6);
+                if (data) onNotification(JSON.parse(data) as Notification);
+            });
+        }
+    },
     list: async (filters?: NotificationFilters): Promise<Notification[]> => {
         const res = await axios.get(`${API_BASE}/notifications`, { headers: authHeader(), params: filters });
         return res.data;

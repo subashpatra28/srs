@@ -3,7 +3,8 @@ import axios from "axios";
 import type { LeaveRequest, LeaveBalance, LeaveType, LeaveTypeOption } from '../types/leaves.types';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL;
-const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
+import { tokenStore } from './tokenStore';
+const authHeader = () => ({ Authorization: `Bearer ${tokenStore.get()}` });
 
 // ✅ Helper function to create error with cause
 const createError = (message: string, originalError: unknown): Error => {
@@ -33,7 +34,16 @@ const getErrorMessage = (error: unknown): string => {
     return String(error);
 };
 
+export interface LeaveCalendarEntry {
+    id: number; employeeId: string; employeeName: string; type: string;
+    startDate: string; endDate: string; days: number; status: string;
+}
+
 export const leaveService = {
+    getCalendar: async (startDate: string, endDate: string): Promise<LeaveCalendarEntry[]> => {
+        const res = await axios.get(`${API_BASE}/leaves/calendar`, { headers: authHeader(), params: { startDate, endDate } });
+        return res.data;
+    },
     getTypes: async (): Promise<LeaveTypeOption[]> => {
         const res = await axios.get(`${API_BASE}/leaves/types`, { headers: authHeader() });
         return res.data;
@@ -49,6 +59,10 @@ export const leaveService = {
             console.error('Failed to fetch leave balance:', message, error);
             throw createError(`Failed to fetch leave balance: ${message}`, error);
         }
+    },
+    encash: async (type: string, days: number): Promise<{ type: string; days: number; encashed: number; status: string }> => {
+        const res = await axios.post(`${API_BASE}/leaves/encash`, { type, days }, { headers: authHeader() });
+        return res.data;
     },
 
     getMyLeaves: async (status?: string): Promise<LeaveRequest[]> => {

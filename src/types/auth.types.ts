@@ -11,11 +11,28 @@ export interface User {
 export interface LoginCredentials {
     email: string;
     password: string;
+    captchaToken: string;
+    captchaPosition: number;
+    mfaCode?: string;
+}
+
+export interface CaptchaChallenge {
+    token: string;
+    target: number;
+}
+
+export interface AuthSession {
+    id: string;
+    createdAt: string;
+    lastSeenAt: string;
+    expiresAt: string;
+    ipAddress?: string | null;
+    userAgent?: string | null;
 }
 
 export interface LoginResponse {
     token: string;
-    refreshToken: string;
+    refreshToken?: string;
     user: User;
 }
 
@@ -44,7 +61,10 @@ export interface AuthContextType {
     login: (
         email: string,
         password: string,
-        rememberMe?: boolean
+        rememberMe?: boolean,
+        captchaToken?: string,
+        captchaPosition?: number,
+        mfaCode?: string
     ) => Promise<{ success: boolean }>;
     logout: () => Promise<void>;
     setError: React.Dispatch<React.SetStateAction<string | null>>;

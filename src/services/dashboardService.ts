@@ -122,13 +122,14 @@
 // };
 import axios from "axios";
 import type { DashboardData } from "../types/dashboard.types";
+import { tokenStore } from './tokenStore';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL;
 
 export const dashboardService = {
     getDashboard: async (): Promise<DashboardData> => {
         const res = await axios.get(`${API_BASE}/dashboard`, {
-            headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+            headers: { Authorization: `Bearer ${tokenStore.get()}` },
         });
         return res.data;
     },

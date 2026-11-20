@@ -1,4 +1,5 @@
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -48,8 +49,16 @@ def api_client(test_database):
     test_database.add(LeaveBalance(user_id=user.id, leave_type="annual", total=2, used=0, year=date.today().year))
     test_database.commit()
 
-    app.dependency_overrides[get_db] = lambda: test_database
-    app.dependency_overrides[get_current_user] = lambda: user
+    def override_get_db(request: Request):
+        request.state.audit_db = test_database
+        return test_database
+
+    def override_current_user(request: Request):
+        request.state.audit_user = user
+        return user
+
+    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_user] = override_current_user
     with TestClient(app) as client:
         yield client
     app.dependency_overrides.clear()

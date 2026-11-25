@@ -12,7 +12,7 @@ export const AuditLogsPage: React.FC = () => {
     const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
     const [filters, setFilters] = useState<AuditLogFilters>({});
     const [actionTypes, setActionTypes] = useState<string[]>([]);
-    const [users, setUsers] = useState<{ id: string; name: string; role?: string }[]>([]);
+    const [users, setUsers] = useState<string[]>([]);
     const [totalLogs, setTotalLogs] = useState(0);
 
     useEffect(() => {
@@ -84,20 +84,6 @@ export const AuditLogsPage: React.FC = () => {
     const toggleExpand = (logId: string) => {
         setExpandedLogId(expandedLogId === logId ? null : logId);
     };
-
-    // const getActionColor = (action: string): string => {
-    //     const colors: Record<string, string> = {
-    //         CREATE: '#10b981', // green
-    //         UPDATE: '#3b82f6', // blue
-    //         DELETE: '#ef4444', // red
-    //         LOGIN: '#8b5cf6', // purple
-    //         LOGOUT: '#6b7280', // gray
-    //         EXPORT: '#f59e0b', // amber
-    //         APPROVE: '#10b981', // green
-    //         REJECT: '#ef4444', // red
-    //     };
-    //     return colors[action] || '#6b7280';
-    // };
 
     const getActionBadgeClass = (action: string): string => {
         const classes: Record<string, string> = {
@@ -180,10 +166,9 @@ export const AuditLogsPage: React.FC = () => {
                             onChange={handleFilterChange}
                         >
                             <option value="">All Users</option>
-                            {users.map((user) => (
-                                <option key={user.id} value={user.id}>
-                                    {user.name}
-                                    {user.role && ` (${user.role})`}
+                            {users.map((userName) => (
+                                <option key={userName} value={userName}>
+                                    {userName}
                                 </option>
                             ))}
                         </select>

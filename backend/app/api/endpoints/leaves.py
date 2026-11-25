@@ -30,7 +30,24 @@ def leave_type_out(item: LeaveType) -> LeaveTypeOut:
 
 @router.get("/types", response_model=list[LeaveTypeOut])
 def list_leave_types(_: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return [leave_type_out(item) for item in db.query(LeaveType).filter(LeaveType.is_active.is_(True)).order_by(LeaveType.label).all()]
+    active_types = db.query(LeaveType).filter(LeaveType.is_active.is_(True)).order_by(LeaveType.label).all()
+    if not active_types:
+        defaults = [
+            ("sick", "Sick Leave", "#f59e0b", 10),
+            ("casual", "Casual Leave", "#3b82f6", 10),
+            ("annual", "Annual Leave", "#10b981", 15),
+            ("unpaid", "Unpaid Leave", "#6b7280", 0),
+        ]
+        for code, label, color, allocation in defaults:
+            item = db.query(LeaveType).filter(LeaveType.code == code).first()
+            if item is None:
+                item = LeaveType(code=code, label=label, color=color, default_allocation=allocation, is_active=True)
+                db.add(item)
+            else:
+                item.is_active = True
+        db.commit()
+        active_types = db.query(LeaveType).filter(LeaveType.is_active.is_(True)).order_by(LeaveType.label).all()
+    return [leave_type_out(item) for item in active_types]
 
 
 @router.post("/types", response_model=LeaveTypeOut)
@@ -166,6 +183,7 @@ def my_leaves(status: str = None, limit: int = Query(100, ge=1, le=500), offset:
 
 @router.post("", response_model=LeaveRequestOut)
 def apply_leave(payload: LeaveApplyRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    db.query(User).filter(User.id == user.id).with_for_update().first()
     try:
         start = date.fromisoformat(payload.startDate)
         end = date.fromisoformat(payload.endDate)
@@ -175,7 +193,12 @@ def apply_leave(payload: LeaveApplyRequest, user: User = Depends(get_current_use
         raise HTTPException(400, "Cannot apply for past dates")
 
     try:
-        days = calculate_leave_days(start, end, payload.duration)
+        half_day_date = date.fromisoformat(payload.halfDayDate) if payload.halfDayDate else None
+        if half_day_date and not (start <= half_day_date <= end):
+            raise ValueError("Half-day date must be within the selected leave dates")
+        if half_day_date and payload.halfDayPeriod not in ("first_half", "second_half"):
+            raise ValueError("Half-day period must be first_half or second_half")
+        days = calculate_leave_days(start, end, payload.duration, bool(half_day_date))
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
@@ -302,7 +325,7 @@ def leave_details(leave_id: int, user: User = Depends(get_current_user), db: Ses
 
 @router.post("/{leave_id}/approve", response_model=LeaveRequestOut)
 def approve_leave(leave_id: int, manager: User = Depends(require_permission("leave:approve")), db: Session = Depends(get_db)):
-    l = db.get(LeaveApplication, leave_id)
+    l = db.query(LeaveApplication).filter(LeaveApplication.id == leave_id).with_for_update().first()
     if not l:
         raise HTTPException(404, "Leave not found")
     if l.status not in ("Pending", "Awaiting HR"):
@@ -312,6 +335,8 @@ def approve_leave(leave_id: int, manager: User = Depends(require_permission("lea
         raise HTTPException(404, "Employee not found")
     if manager.role == "Manager" and manager.department != emp.department:
         raise HTTPException(403, "Managers can only approve department leave")
+    if l.status == "Awaiting HR" and manager.role != "Admin":
+        raise HTTPException(403, "Awaiting HR leaves require administrator approval")
 
     if manager.role == "Manager" and approval_levels(db) > 1:
         l.status = "Awaiting HR"
@@ -329,7 +354,7 @@ def approve_leave(leave_id: int, manager: User = Depends(require_permission("lea
         balance = db.query(LeaveBalance).filter(
             LeaveBalance.user_id == l.user_id, LeaveBalance.leave_type == l.leave_type,
             LeaveBalance.year == date.today().year
-        ).first()
+        ).with_for_update().first()
         if not balance or balance.used + l.days > balance.total:
             raise HTTPException(400, "Insufficient leave balance")
         balance.used += l.days
@@ -344,7 +369,7 @@ def approve_leave(leave_id: int, manager: User = Depends(require_permission("lea
 
 @router.post("/{leave_id}/reject", response_model=LeaveRequestOut)
 def reject_leave(leave_id: int, payload: LeaveRejectRequest, manager: User = Depends(require_permission("leave:approve")), db: Session = Depends(get_db)):
-    l = db.get(LeaveApplication, leave_id)
+    l = db.query(LeaveApplication).filter(LeaveApplication.id == leave_id).with_for_update().first()
     if not l:
         raise HTTPException(404, "Leave not found")
     if l.status not in ("Pending", "Awaiting HR"):

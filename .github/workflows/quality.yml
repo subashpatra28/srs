@@ -14,7 +14,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run lint
+      - run: npm run lint:src
       - run: npm run build
       - run: npm test
 
@@ -22,18 +22,18 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SECRET_KEY: ci-test-secret-key-with-at-least-32-characters
-      DATABASE_URL: postgresql+psycopg2://ci:ci@localhost:5432/srs
+      DATABASE_URL: postgresql+psycopg2://ci:ci@localhost:5432/srs_db
     services:
       postgres:
         image: postgres:16
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci
-          POSTGRES_DB: srs
+          POSTGRES_DB: srs_db
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U ci -d srs"
+          --health-cmd "pg_isready -U ci -d srs_db"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -44,4 +44,7 @@ jobs:
           python-version: '3.13'
       - run: pip install -r backend/requirements.txt -r backend/requirements-test.txt
       - run: cd backend && alembic upgrade head
+      - name: Verify Alembic has one head
+        run: cd backend && test "$(alembic heads | wc -l)" -eq 1
+      - run: cd backend && alembic check
       - run: cd backend && pytest tests

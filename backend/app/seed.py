@@ -3,7 +3,7 @@ from datetime import date
 from app.core.database import SessionLocal
 from app.models.user import User
 from app.models.device import Device
-from app.models.leave import LeaveBalance
+from app.models.leave import LeaveBalance, LeaveType
 from app.models.settings import SystemSettings
 from app.core.security import hash_password
 
@@ -17,6 +17,14 @@ employee = User(employee_id="EMP003", email="employee@srs.com", password_hash=ha
     first_name="John", last_name="Employee", role="Employee", department="Sales", status="Active", join_date=date.today())
 
 db.add_all([admin, manager, employee])
+db.commit()
+
+db.add_all([
+    LeaveType(code="sick", label="Sick Leave", color="#f59e0b", default_allocation=10),
+    LeaveType(code="casual", label="Casual Leave", color="#3b82f6", default_allocation=10),
+    LeaveType(code="annual", label="Annual Leave", color="#10b981", default_allocation=15),
+    LeaveType(code="unpaid", label="Unpaid Leave", color="#6b7280", default_allocation=0),
+])
 db.commit()
 
 for u in [admin, manager, employee]:

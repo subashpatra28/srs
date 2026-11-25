@@ -85,6 +85,8 @@ export const leaveService = {
         endDate: string;
         reason: string;
         duration?: 'full_day' | 'half_day';
+        halfDayDate?: string;
+        halfDayPeriod?: 'first_half' | 'second_half';
     }): Promise<LeaveRequest> => {
         try {
             // ✅ Validate data before sending

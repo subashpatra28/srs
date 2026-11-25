@@ -15,13 +15,29 @@ const ForgotPasswordPage: React.FC = () => {
     const [captchaTarget, setCaptchaTarget] = useState<number | null>(null);
     const [captchaPosition, setCaptchaPosition] = useState<number>(0);
     const [captchaVerified, setCaptchaVerified] = useState<boolean>(false);
+    const [captchaKey, setCaptchaKey] = useState<number>(0);
 
-    React.useEffect(() => {
-        void authService.captcha().then((challenge) => {
+    const refreshCaptcha = React.useCallback(async (): Promise<void> => {
+        setCaptchaVerified(false);
+        setCaptchaPosition(0);
+        setCaptchaToken("");
+        setCaptchaTarget(null);
+        setError("");
+        try {
+            const challenge = await authService.captcha();
             setCaptchaToken(challenge.token);
             setCaptchaTarget(challenge.target);
-        });
+        } catch {
+            setError("Could not load the security check. Please try again.");
+        } finally {
+            setCaptchaKey((key) => key + 1);
+        }
     }, []);
+
+    React.useEffect(() => {
+        const timer = window.setTimeout(() => void refreshCaptcha(), 0);
+        return () => window.clearTimeout(timer);
+    }, [refreshCaptcha]);
 
     const validateEmail = (): boolean => {
         if (!email) {
@@ -59,6 +75,7 @@ const ForgotPasswordPage: React.FC = () => {
             // Log internally for debugging; never show raw error details to the user
             console.error("Forgot password error:", err);
             setError("Something went wrong. Please try again later.");
+            void refreshCaptcha();
         } finally {
             setIsSubmitting(false);
         }
@@ -131,7 +148,9 @@ const ForgotPasswordPage: React.FC = () => {
 
                 {captchaTarget !== null && (
                     <SliderCaptcha
+                        key={captchaKey}
                         target={captchaTarget}
+                        onRefresh={() => void refreshCaptcha()}
                         onVerify={(verified, position) => {
                             setCaptchaVerified(verified);
                             if (position !== undefined) setCaptchaPosition(position);

@@ -30,6 +30,8 @@ class LeaveApplyRequest(BaseModel):
     endDate: str
     reason: str
     duration: str = "full_day"
+    halfDayDate: Optional[str] = None
+    halfDayPeriod: Optional[str] = None
 
 class LeaveRejectRequest(BaseModel):
     rejectionReason: str

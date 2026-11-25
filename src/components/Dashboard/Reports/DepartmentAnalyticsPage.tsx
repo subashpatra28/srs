@@ -67,7 +67,7 @@ export const DepartmentAnalyticsPage: React.FC = () => {
         try {
             // ✅ Properly typed filters object
             const filters: ReportFilters = {
-                type: 'department' as ReportType,
+                type: 'attendance' as ReportType,
                 timeRange: timeRange,
                 department:
                     selectedDepartment === 'All' ? undefined : selectedDepartment,
@@ -75,7 +75,7 @@ export const DepartmentAnalyticsPage: React.FC = () => {
                 endDate: timeRange === 'custom' ? endDate : undefined,
             };
 
-            const result = await reportsService.exportReport('department', filters, 'pdf');
+            const result = await reportsService.exportReport('attendance', filters, 'pdf');
 
             if (result.success) {
                 // File download is handled automatically in the service

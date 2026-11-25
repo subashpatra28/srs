@@ -89,7 +89,7 @@ export const settingsService = {
     },
 
     // ✅ Get list of users for audit log filters
-    getUsers: async (): Promise<{ id: string; name: string; role?: string }[]> => {
+    getUsers: async (): Promise<string[]> => {
         try {
             const res = await axios.get(`${API_BASE}/settings/audit-logs/users`, {
                 headers: authHeader(),

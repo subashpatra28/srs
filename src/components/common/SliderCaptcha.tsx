@@ -7,13 +7,14 @@ import "./SliderCaptcha.css";
 interface SliderCaptchaProps {
     target: number;
     onVerify: (verified: boolean, position?: number) => void;
+    onRefresh?: () => void;
 }
 
 const TRACK_WIDTH = 320;
 const PIECE_WIDTH = 44;
 const TOLERANCE = 8;
 
-const SliderCaptcha: React.FC<SliderCaptchaProps> = ({ target, onVerify }) => {
+const SliderCaptcha: React.FC<SliderCaptchaProps> = ({ target, onVerify, onRefresh }) => {
     const [status, setStatus] = useState<"idle" | "dragging" | "success" | "error">("idle");
 
     // Refs drive the actual pixel position — avoids re-render per pixel moved
@@ -97,6 +98,7 @@ const SliderCaptcha: React.FC<SliderCaptchaProps> = ({ target, onVerify }) => {
         paint(0);
         setStatus("idle");
         onVerify(false);
+        onRefresh?.();
     };
 
     return (

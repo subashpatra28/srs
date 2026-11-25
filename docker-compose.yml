@@ -3,9 +3,9 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-srs}
-      POSTGRES_USER: ${POSTGRES_USER:-srs}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-srs_db}
+      POSTGRES_USER: ${POSTGRES_USER:-srs_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ChangeThisPassword123}
     volumes:
       - srs-postgres:/var/lib/postgresql/data
     healthcheck:
@@ -20,7 +20,7 @@ services:
     environment:
       APP_NAME: SRS System API
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
-      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-srs}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-srs}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-srs_user}:${POSTGRES_PASSWORD:-ChangeThisPassword123}@db:5432/${POSTGRES_DB:-srs_db}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
       REDIS_URL: ${REDIS_URL:-}
     depends_on:

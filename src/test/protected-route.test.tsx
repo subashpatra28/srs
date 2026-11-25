@@ -39,4 +39,18 @@ describe('ProtectedRoute', () => {
 
     expect(screen.getByText('Admin only')).toBeInTheDocument();
   });
+
+  it.each([
+    ['Employee', ['admin'], false],
+    ['Manager', ['admin', 'manager'], true],
+    ['Admin', ['admin'], true],
+  ] as const)('applies the role guard for %s', (role, allowedRoles, allowed) => {
+    authState.value = {
+      isAuthenticated: true,
+      loading: false,
+      user: { id: '1', employeeId: 'EMP1', email: 'person@example.com', name: role, role },
+    };
+    render(<MemoryRouter initialEntries={['/protected']}><ProtectedRoute allowedRoles={[...allowedRoles]}><span>Protected page</span></ProtectedRoute></MemoryRouter>);
+    expect(Boolean(screen.queryByText('Protected page'))).toBe(allowed);
+  });
 });

@@ -76,7 +76,7 @@ const App: React.FC = () => {
           } />
 
           <Route path="/attendance/team" element={
-          <ProtectedRoute allowedRoles={['admin']}>
+          <ProtectedRoute allowedRoles={['admin', 'manager']}>
               <DashboardLayout>
                 <TeamAttendancePage />
               </DashboardLayout>
@@ -84,7 +84,7 @@ const App: React.FC = () => {
           } />
 
           <Route path="/attendance/reports" element={
-          <ProtectedRoute allowedRoles={['admin']}>
+          <ProtectedRoute allowedRoles={['admin', 'manager']}>
               <DashboardLayout>
                 <AttendanceReportsPage />
               </DashboardLayout>
@@ -245,8 +245,6 @@ const App: React.FC = () => {
           <Route path="/error" element={<ServerErrorPage />} />
           {/* Default redirect */}
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="*" element={<Navigate to="/login" replace />} />
-          // 404 Route - Must be last
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </AuthProvider>

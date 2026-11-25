@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/v1/dashboard", tags=["Dashboard"])
 LEAVE_LABELS = {"sick": "Sick Leave", "casual": "Casual Leave", "annual": "Annual Leave", "unpaid": "Unpaid Leave"}
 LEAVE_COLORS = {"sick": "#f59e0b", "casual": "#3b82f6", "annual": "#10b981", "unpaid": "#6b7280"}
 
-_dashboard_cache: dict[tuple[int, str, int | None], tuple[float, DashboardData]] = {}
+_dashboard_cache: dict[tuple[int, str, str | None], tuple[float, DashboardData]] = {}
 
 
 def clear_dashboard_cache() -> None:
@@ -26,7 +26,7 @@ def clear_dashboard_cache() -> None:
 def get_dashboard(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     ttl = max(0.0, settings.DASHBOARD_CACHE_TTL_SECONDS)
     department = getattr(user, "department", None)
-    cache_key = (user.id, user.role, department.id if department else None)
+    cache_key = (user.id, user.role, department)
     cached = _dashboard_cache.get(cache_key)
     now = monotonic()
     if ttl and cached and now - cached[0] < ttl:

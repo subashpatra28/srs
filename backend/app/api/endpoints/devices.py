@@ -26,6 +26,17 @@ def to_out(d: Device) -> DeviceOut:
 def list_devices(admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
     return [to_out(d) for d in db.query(Device).all()]
 
+@router.delete("/{device_id}")
+def delete_device(device_id: int, admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
+    device = db.get(Device, device_id)
+    if not device:
+        raise HTTPException(404, "Device not found")
+    db.add(AuditLog(user_id=admin.id, user_name=f"{admin.first_name} {admin.last_name}", user_role=admin.role,
+                    action="device.deleted", table_affected="devices", details={"deviceId": device.device_id}))
+    db.delete(device)
+    db.commit()
+    return {"message": "Device deleted"}
+
 @router.get("/locations", response_model=list[str])
 def list_locations(admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
     return [row[0] for row in db.query(Device.location).filter(Device.location.isnot(None), Device.location != "").distinct().order_by(Device.location).all()]
@@ -120,3 +131,10 @@ def device_summary(admin: User = Depends(require_permission("devices:manage")), 
         offlineDevices=sum(1 for d in devices if d.status == "Offline"),
         totalAttendanceToday=today_count
     )
+
+@router.get("/{device_id}", response_model=DeviceOut)
+def get_device(device_id: int, admin: User = Depends(require_permission("devices:manage")), db: Session = Depends(get_db)):
+    device = db.get(Device, device_id)
+    if not device:
+        raise HTTPException(404, "Device not found")
+    return to_out(device)

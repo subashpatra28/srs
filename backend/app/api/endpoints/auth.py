@@ -13,6 +13,7 @@ from app.models.auth_session import AuthSession
 from uuid import uuid4
 from app.core.rate_limit import clear_login_failures, is_login_blocked, record_login_failure
 from app.services.email_service import get_email_provider
+from app.core.captcha import consume_captcha, issue_captcha
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
 REFRESH_COOKIE = "srs_refresh_token"
@@ -35,7 +36,7 @@ def _set_refresh_cookie(response: Response, token: str) -> None:
 @router.get("/captcha", response_model=CaptchaChallengeResponse)
 def captcha_challenge():
     target = 130 + randbelow(136)
-    token = create_access_token({"purpose": "captcha", "target": target, "exp": datetime.now(UTC) + timedelta(minutes=5)})
+    token = issue_captcha(target)
     return CaptchaChallengeResponse(token=token, target=target)
 
 def to_user_out(u: User) -> UserOut:
@@ -61,9 +62,7 @@ def login(response: Response, request: Request, payload: LoginCredentials, db: S
     user = db.query(User).filter(User.email == payload.email).first()
     if user and user.locked_until and user.locked_until.replace(tzinfo=UTC) > now:
         raise HTTPException(423, "Account is temporarily locked. Try again later.")
-    captcha = decode_token(payload.captchaToken)
-    if (not captcha or captcha.get("purpose") != "captcha" or
-            abs(float(payload.captchaPosition) - float(captcha.get("target", -999))) > CAPTCHA_TOLERANCE):
+    if not consume_captcha(payload.captchaToken, payload.captchaPosition, CAPTCHA_TOLERANCE):
         raise HTTPException(400, "Captcha verification failed")
     rate_key = f"{client_ip}:{payload.email.lower()}"
     if is_login_blocked(rate_key):
@@ -224,9 +223,7 @@ def logout(response: Response, request: Request, user: User = Depends(get_curren
 
 @router.post("/forgot-password", response_model=MessageResponse)
 def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
-    captcha = decode_token(payload.captchaToken)
-    if (not captcha or captcha.get("purpose") != "captcha" or
-            abs(float(payload.captchaPosition) - float(captcha.get("target", -999))) > CAPTCHA_TOLERANCE):
+    if not consume_captcha(payload.captchaToken, payload.captchaPosition, CAPTCHA_TOLERANCE):
         raise HTTPException(400, "Captcha verification failed")
     user = db.query(User).filter(User.email == payload.email).first()
     if user:

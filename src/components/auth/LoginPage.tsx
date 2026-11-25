@@ -34,12 +34,27 @@ const LoginPage: React.FC = () => {
     const [mfaCode, setMfaCode] = useState<string>("");
     const [mfaRequired, setMfaRequired] = useState<boolean>(false);
 
-    React.useEffect(() => {
-        void authService.captcha().then((challenge) => {
+    const refreshCaptcha = React.useCallback(async (): Promise<void> => {
+        setIsCaptchaVerified(false);
+        setCaptchaPosition(0);
+        setCaptchaToken("");
+        setCaptchaTarget(null);
+        setCaptchaError("");
+        try {
+            const challenge = await authService.captcha();
             setCaptchaToken(challenge.token);
             setCaptchaTarget(challenge.target);
-        });
+        } catch {
+            setCaptchaError("Could not reach the API. Start the backend and try again.");
+        } finally {
+            setCaptchaKey((key) => key + 1);
+        }
     }, []);
+
+    React.useEffect(() => {
+        const timer = window.setTimeout(() => void refreshCaptcha(), 0);
+        return () => window.clearTimeout(timer);
+    }, [refreshCaptcha]);
 
     const validateForm = (): boolean => {
         const newErrors: LoginFormErrors = {};
@@ -98,10 +113,7 @@ const LoginPage: React.FC = () => {
             } else {
                 setServerError(message);
             }
-            setIsCaptchaVerified(false);
-            setCaptchaToken("");
-            setCaptchaTarget(null);
-            setCaptchaKey((k) => k + 1); // force captcha remount/reset
+            void refreshCaptcha();
         } finally {
             setIsSubmitting(false);
         }
@@ -210,6 +222,7 @@ const LoginPage: React.FC = () => {
                         {captchaTarget !== null && <SliderCaptcha
                             key={captchaKey}
                             target={captchaTarget}
+                            onRefresh={() => void refreshCaptcha()}
                             onVerify={(verified, position) => {
                                 setIsCaptchaVerified(verified);
                                 if (position !== undefined) setCaptchaPosition(position);

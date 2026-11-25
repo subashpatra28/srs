@@ -452,6 +452,12 @@ def test_forgot_password_accepts_valid_server_captcha(api_client):
     })
     assert response.status_code == 200
     assert "reset link" in response.json()["message"]
+    reused = api_client.post("/api/v1/auth/forgot-password", json={
+        "email": "unknown@example.com",
+        "captchaToken": captcha["token"],
+        "captchaPosition": captcha["target"],
+    })
+    assert reused.status_code == 400
 
 
 def test_manager_team_attendance_is_scoped_to_manager_department(api_client, test_database):
@@ -486,12 +492,14 @@ def test_login_lockout_and_admin_unlock(api_client, test_database):
     user = test_database.query(User).filter(User.email == "employee@example.com").one()
     user.password_hash = hash_password("Correct!123")
     test_database.commit()
-    captcha = api_client.get("/api/v1/auth/captcha").json()
-    payload = {"email": user.email, "password": "wrong", "captchaToken": captcha["token"], "captchaPosition": captcha["target"]}
 
     for _ in range(5):
+        captcha = api_client.get("/api/v1/auth/captcha").json()
+        payload = {"email": user.email, "password": "wrong", "captchaToken": captcha["token"], "captchaPosition": captcha["target"]}
         assert api_client.post("/api/v1/auth/login", json=payload).status_code == 401
 
+    captcha = api_client.get("/api/v1/auth/captcha").json()
+    payload = {"email": user.email, "password": "Correct!123", "captchaToken": captcha["token"], "captchaPosition": captcha["target"]}
     locked = api_client.post("/api/v1/auth/login", json={**payload, "password": "Correct!123"})
     assert locked.status_code == 423
     unlocked = api_client.post(f"/api/v1/users/{user.id}/unlock")
@@ -869,6 +877,17 @@ def test_leave_apply_approve_consumes_balance_and_rejects_duplicate_decision(api
     duplicate = api_client.post(f"/api/v1/leaves/{leave_id}/approve")
     assert duplicate.status_code == 400
     assert test_database.query(LeaveApplication).one().status == "Approved"
+
+
+def test_overlapping_leave_submissions_cannot_both_be_persisted(api_client, test_database):
+    start = date.today() + timedelta(days=5)
+    payload = {"type": "annual", "startDate": start.isoformat(), "endDate": start.isoformat(),
+               "reason": "Concurrent overlap", "duration": "full_day"}
+    first = api_client.post("/api/v1/leaves", json=payload)
+    second = api_client.post("/api/v1/leaves", json=payload)
+    assert first.status_code == 200
+    assert second.status_code == 400
+    assert test_database.query(LeaveApplication).count() == 1
 
 
 def test_refresh_token_rotates_and_rejects_reuse(api_client, test_database):

@@ -135,7 +135,7 @@ Manager permissions also support department-scoped user listing, attendance corr
 | GitHub Actions run 45609101717 | Failed | Frontend test and backend Alembic check steps exited 1; this environment cannot view the private job logs, so the detailed runner errors are unavailable |
 | CI reproduction | Passed locally | Clean `npm ci` followed by 5 Vitest files/12 tests; PostgreSQL `alembic upgrade head`, single-head check, and `alembic check` passed |
 | Actions runtime warning | Addressed in workflow | Updated checkout, setup-node, and setup-python actions to Node 24 compatible v7 releases |
-| Hosted CI rerun | Pending | Workflow changes need to reach GitHub before a new runner can verify them |
+| Hosted CI rerun | Pending | CI fix pushed on `codex/ci-node24-workflow` (commit `7a6c210`); status of the private repository run is not visible in this environment |
 | E2E role acceptance | Pending | Employee, manager, and admin walkthrough evidence remains outstanding |
 
 ## Known findings before final acceptance

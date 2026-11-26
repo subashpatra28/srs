@@ -47,4 +47,4 @@ jobs:
       - name: Verify Alembic has one head
         run: cd backend && test "$(alembic heads | wc -l)" -eq 1
       - run: cd backend && alembic check
-      - run: cd backend && pytest tests
+      - run: cd backend && PYTHONPATH=. pytest tests

@@ -1,5 +1,5 @@
 import React from 'react';
-import './StatusBadge.css';
+import './Statusbadge.css';
 
 interface Props {
     status: 'Pending' | 'Approved' | 'Rejected';

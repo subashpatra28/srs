@@ -8,8 +8,8 @@ jobs:
   frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -38,8 +38,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: pip install -r backend/requirements.txt -r backend/requirements-test.txt
@@ -47,4 +47,4 @@ jobs:
       - name: Verify Alembic has one head
         run: cd backend && test "$(alembic heads | wc -l)" -eq 1
       - run: cd backend && alembic check
-      - run: cd backend && pytest tests
+      - run: cd backend && PYTHONPATH=. pytest tests

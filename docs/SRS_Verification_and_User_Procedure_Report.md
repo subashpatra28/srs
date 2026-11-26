@@ -106,14 +106,14 @@ Manager permissions also support department-scoped user listing, attendance corr
 |---|---:|---:|---:|---|
 | Dashboard | Yes | Yes | Yes | Routed and service-backed |
 | Personal attendance | Yes | Yes | Yes | Routed and service-backed |
-| Team attendance | No | Navigation only | Yes | Manager route guard mismatch |
+| Team attendance | No | Yes | Yes | Manager and admin route guards enabled |
 | Attendance import | No | No | Yes | Routed |
 | Leave application | Yes | Yes | Yes | Routed; half-day date and period supported |
 | Leave approval | No | Department | All | Routed; two-level flow supported |
 | Notifications | Yes | Yes | Yes | Routed and service-backed |
 | Profile and documents | Own data | Own data | Own and permitted user data | Routed |
 | User management | No | API-scoped | Yes | Admin pages routed |
-| Devices | No | No | Yes | List/configuration available; detail/delete gaps remain |
+| Devices | No | No | Yes | List, detail, and delete routes available |
 | Reports | Personal views | API capability | Yes | Admin pages routed |
 | System settings | No | No | Yes | Routed |
 | Shifts | No | No | Yes | Routed |
@@ -131,8 +131,11 @@ Manager permissions also support department-scoped user listing, attendance corr
 | PostgreSQL migrations | Passed | Local database `srs_db` upgraded to `d10e8f2a7c44` |
 | Alembic checks | Passed | Single head; `alembic check` reports no new upgrade operations |
 | Authorization matrix | Passed locally | Representative anonymous and employee/manager/admin permission coverage added |
-| Leave overlap regression | Added | Conflicting sequential submissions cannot both persist; full suite rerun pending |
-| Hosted CI run | Pending | Docker is unavailable locally; no hosted workflow run has completed |
+| Leave overlap regression | Passed | Conflicting sequential submissions cannot both persist; concurrent PostgreSQL race test remains outstanding |
+| GitHub Actions run 45609101717 | Failed | Frontend test and backend Alembic check steps exited 1; this environment cannot view the private job logs, so the detailed runner errors are unavailable |
+| CI reproduction | Passed locally | Clean `npm ci` followed by 5 Vitest files/12 tests; PostgreSQL `alembic upgrade head`, single-head check, and `alembic check` passed |
+| Actions runtime warning | Addressed in workflow | Updated checkout, setup-node, and setup-python actions to Node 24 compatible v7 releases |
+| Hosted CI rerun | Pending | CI fix pushed on `codex/ci-node24-workflow` (commit `7a6c210`); status of the private repository run is not visible in this environment |
 | E2E role acceptance | Pending | Employee, manager, and admin walkthrough evidence remains outstanding |
 
 ## Known findings before final acceptance
@@ -143,7 +146,7 @@ Manager permissions also support department-scoped user listing, attendance corr
 
 ## Acceptance status
 
-**Conditional sign-off readiness: pending steps 1–5.** Lint and assets metadata drift, Alembic CI checks, findings 1–4, and initial role-guard/contract tests are complete locally. A hosted CI run, exhaustive authorization and PostgreSQL leave concurrency coverage, and role-specific e2e evidence remain before this report can be marked ready for conditional sign-off. Security, backup, and accessibility checks remain a production gate.
+**Conditional sign-off readiness: pending steps 1–5.** Lint and assets metadata drift are fixed; CI now checks one Alembic head and schema consistency; findings 1–4 and initial role-guard/contract tests are covered locally. The reported hosted run failed on frontend tests and the backend schema check, but both reproduce successfully locally after a clean dependency install and against the configured PostgreSQL database. A hosted rerun, exhaustive authorization and PostgreSQL leave concurrency coverage, and role-specific e2e evidence remain before conditional sign-off. Security, backup, and accessibility checks remain a production gate.
 ## Recommended acceptance sequence
 
 1. Confirm PostgreSQL database `srs_db` is running.
@@ -151,8 +154,8 @@ Manager permissions also support department-scoped user listing, attendance corr
 3. Start the backend and verify `/api/health` returns database `ok`.
 4. Create or use one account for each role.
 5. Execute the employee, manager, and admin procedures in this report.
-6. Resolve the listed route/API gaps and document whether the remaining API-only workflows are intentionally API-only.
-7. Reconcile assets index drift, then run build, focused lint, frontend tests, the complete backend suite, and the CI workflow in an unrestricted environment.
+6. Confirm whether the API-only administration workflows require dedicated UI pages.
+7. Rerun the GitHub Actions workflow after pushing the Node 24 compatible action updates and require a green result.
 
 ## Conclusion
 
